@@ -1,5 +1,6 @@
 import { BILLING_MODES, INTEGRATION_ENVIRONMENTS, type BillingMode } from '@voxlead/shared-types';
 import { z } from 'zod';
+import { parseKey, type Keyring } from './integrations/crypto.js';
 
 const booleanish = z
   .enum(['true', 'false', '1', '0', ''])
@@ -58,7 +59,18 @@ const envSchema = z.object({
   RAZORPAY_WEBHOOK_SECRET: optionalSecret,
   STRIPE_SECRET_KEY: optionalSecret,
   STRIPE_WEBHOOK_SECRET: optionalSecret,
+
+  /** 32 random bytes, base64. Encrypts customers' provider credentials. Required to store real credentials. */
+  CREDENTIALS_ENCRYPTION_KEY: optionalSecret,
+  /** The previous key during rotation (still decrypts, never encrypts). */
+  CREDENTIALS_ENCRYPTION_KEY_PREVIOUS: optionalSecret,
 });
+
+function resolveKeyring(e: z.infer<typeof envSchema>): Keyring | undefined {
+  if (!e.CREDENTIALS_ENCRYPTION_KEY) return undefined;
+  const previous = e.CREDENTIALS_ENCRYPTION_KEY_PREVIOUS ? parseKey(e.CREDENTIALS_ENCRYPTION_KEY_PREVIOUS) : undefined;
+  return { current: parseKey(e.CREDENTIALS_ENCRYPTION_KEY), previous };
+}
 
 export interface BillingConfig {
   mode: BillingMode;
@@ -110,6 +122,8 @@ export interface ApiConfig {
   enableApiDocs: boolean;
   rateLimit: { windowMs: number; max: number; sensitiveMax: number };
   billing: BillingConfig;
+  /** Undefined when CREDENTIALS_ENCRYPTION_KEY is not set (only mock integrations can be connected). */
+  credentialsKeyring?: Keyring;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
@@ -147,5 +161,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
       sensitiveMax: e.RATE_LIMIT_SENSITIVE_MAX,
     },
     billing: resolveBillingConfig(e),
+    credentialsKeyring: resolveKeyring(e),
   };
 }

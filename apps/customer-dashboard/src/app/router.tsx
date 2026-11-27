@@ -13,6 +13,7 @@ import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 import { AgentEditorPage } from '@/pages/agents/AgentEditorPage';
 import { AgentsPage } from '@/pages/agents/AgentsPage';
 import { InvoiceDetailPage } from '@/pages/billing/InvoiceDetailPage';
+import { IntegrationsPage } from '@/pages/integrations/IntegrationsPage';
 import { ContactDetailPage, ContactsPage } from '@/pages/crm/ContactsPage';
 import { CrmSettingsPage } from '@/pages/crm/CrmSettingsPage';
 import { LeadDetailPage } from '@/pages/crm/LeadDetailPage';
@@ -36,6 +37,7 @@ const AVAILABLE_PAGES: Record<string, ComponentType> = {
   contacts: ContactsPage,
   pipeline: PipelinePage,
   agents: AgentsPage,
+  integrations: IntegrationsPage,
   team: TeamPage,
   subscription: SubscriptionPage,
   invoices: InvoicesPage,

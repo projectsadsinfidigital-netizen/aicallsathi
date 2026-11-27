@@ -47,7 +47,7 @@ export const NAV_ITEMS: NavItem[] = [
   { slug: 'workflows', label: 'Workflows', icon: Workflow, status: 'planned', phase: 7, description: 'Trigger → condition → action automations with versioning and execution logs.' },
   { slug: 'appointments', label: 'Appointments', icon: CalendarDays, status: 'planned', phase: 7, description: 'Calendars, availability, booking, rescheduling and reminders.' },
   { slug: 'website', label: 'Website Integration', icon: Globe, status: 'planned', phase: 9, description: 'Connect existing websites with a universal widget: chatbot, forms, callbacks and analytics.' },
-  { slug: 'integrations', label: 'Integrations', icon: Plug, status: 'planned', phase: 5, description: 'Connect your own Sarvam, Exotel, Twilio, Plivo, WhatsApp, Meta and Google accounts.' },
+  { slug: 'integrations', label: 'Integrations', icon: Plug, status: 'available', phase: 5, description: 'Connect your own Sarvam, Exotel, Twilio, Plivo, WhatsApp, Meta and Google accounts.' },
   { slug: 'reports', label: 'Reports', icon: BarChart3, status: 'planned', phase: 10, description: 'Campaign, agent, call and lead-source reporting.' },
   { slug: 'team', label: 'Team', icon: Building2, status: 'available', phase: 1, description: 'Members, roles and invitations.' },
   { slug: 'subscription', label: 'Subscription', icon: CreditCard, status: 'available', phase: 2, description: 'Your VoxLead plan, billing cycle, upgrades and renewals.' },

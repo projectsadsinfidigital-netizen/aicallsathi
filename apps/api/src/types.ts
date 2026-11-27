@@ -15,6 +15,8 @@ export interface AppDeps {
   billingProviders?: ProviderRegistry;
   /** Created by createApp. */
   billing?: BillingService;
+  /** HTTP client for customer provider APIs (stubbed in tests). Defaults to global fetch. */
+  providerFetch?: typeof fetch;
 }
 
 /** Billing state attached by the billing gate middleware (see RouteDef.billing). */

@@ -27,7 +27,7 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
   return { ...base, ...overrides, rateLimit: { ...base.rateLimit, ...overrides.rateLimit } };
 }
 
-export function buildTestApp(db: Database, overrides: Partial<ApiConfig> = {}, extra: { billingProviders?: ProviderRegistry } = {}) {
+export function buildTestApp(db: Database, overrides: Partial<ApiConfig> = {}, extra: { billingProviders?: ProviderRegistry; providerFetch?: typeof fetch } = {}) {
   const config = testConfig(overrides);
   const verifyToken = createSupabaseTokenVerifier({
     supabaseUrl: config.supabase.url,
@@ -37,7 +37,7 @@ export function buildTestApp(db: Database, overrides: Partial<ApiConfig> = {}, e
   return createApp({ config, db, verifyToken, logger: pino({ level: 'silent' }), ...extra });
 }
 
-export async function setupTestApp(overrides: Partial<ApiConfig> = {}, extra: { billingProviders?: ProviderRegistry } = {}) {
+export async function setupTestApp(overrides: Partial<ApiConfig> = {}, extra: { billingProviders?: ProviderRegistry; providerFetch?: typeof fetch } = {}) {
   const { db } = await createTestDatabase();
   const app = buildTestApp(db, overrides, extra);
   return { app, db };

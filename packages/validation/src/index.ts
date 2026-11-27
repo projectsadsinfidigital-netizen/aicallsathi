@@ -5,3 +5,4 @@ export * from './profile.js';
 export * from './billing.js';
 export * from './crm.js';
 export * from './agents.js';
+export * from './integrations.js';
