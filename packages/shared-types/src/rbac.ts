@@ -41,6 +41,9 @@ export const PERMISSION_KEYS = [
   'leads.delete',
   'leads.import_export',
   'crm.configure',
+  'agents.read',
+  'agents.manage',
+  'agents.publish',
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 

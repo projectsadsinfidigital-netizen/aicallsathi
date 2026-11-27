@@ -17,11 +17,11 @@ describe('navigation', () => {
     expect(new Set(NAV_ITEMS.map((n) => n.slug)).size).toBe(NAV_ITEMS.length);
   });
 
-  it('marks only delivered (Phase 1–3) features as available', () => {
+  it('marks only delivered (Phase 1–4) features as available', () => {
     const available = NAV_ITEMS.filter((n) => n.status === 'available').map((n) => n.slug);
-    expect(available).toEqual(['overview', 'leads', 'contacts', 'pipeline', 'team', 'subscription', 'invoices', 'settings']);
+    expect(available).toEqual(['overview', 'leads', 'contacts', 'pipeline', 'agents', 'team', 'subscription', 'invoices', 'settings']);
     for (const item of NAV_ITEMS.filter((n) => n.status === 'planned')) {
-      expect(item.phase).toBeGreaterThanOrEqual(4);
+      expect(item.phase).toBeGreaterThanOrEqual(5);
       expect(item.description.length).toBeGreaterThan(10);
     }
   });

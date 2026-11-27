@@ -10,6 +10,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@voxlead/agent-engine':
+        specifier: workspace:*
+        version: link:../../packages/agent-engine
       '@voxlead/database':
         specifier: workspace:*
         version: link:../../packages/database
@@ -257,6 +260,22 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/agent-engine:
+    dependencies:
+      '@voxlead/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      '@voxlead/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

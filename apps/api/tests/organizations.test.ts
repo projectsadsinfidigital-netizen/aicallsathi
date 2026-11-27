@@ -84,7 +84,7 @@ describe('read & update organization', () => {
   it('gets one organization with my permissions', async () => {
     const res = await api(app, viewerToken).get(`/organizations/${orgId}`);
     expect(res.status).toBe(200);
-    expect(res.body.data.permissions).toEqual(['leads.read', 'leads.view_all', 'members.read', 'org.read']);
+    expect(res.body.data.permissions).toEqual(['agents.read', 'leads.read', 'leads.view_all', 'members.read', 'org.read']);
   });
 
   it('treats malformed ids as not found', async () => {

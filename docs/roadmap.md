@@ -6,8 +6,8 @@ Phases are delivered and reviewed one at a time. A 12-week schedule is a plannin
 |---|---|---|
 | 1 | Foundation: monorepo, auth, organizations, roles, invitations, RLS, tenant isolation, audit logs | Complete |
 | 2 | Subscription system: plans, entitlements, Razorpay + Stripe (verified webhooks, idempotency), invoices, billing UI | Complete |
-| 3 | CRM: leads, contacts, pipeline, custom fields, notes, tasks, import/export, activity, scoring | **Complete — awaiting review** |
-| 4 | AI Agent Studio: agents, templates, versions, knowledge base, mock conversation engine, extraction | Not started |
+| 3 | CRM: leads, contacts, pipeline, custom fields, notes, tasks, import/export, activity, scoring | Complete |
+| 4 | AI Agent Studio: agents, templates, versions, knowledge base, mock conversation engine, extraction | **Complete — awaiting review** |
 | 5 | Integration manager: encrypted customer-owned credentials, adapters, mock/sandbox, connection tests | Not started |
 | 6 | Voice engine: call orchestration, Sarvam/Exotel (+ Twilio/Plivo) adapters, webhooks, transcripts | Not started |
 | 7 | Campaigns, workflows, appointments: scheduling, retries, consent checks, workflow builder | Not started |

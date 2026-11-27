@@ -14,6 +14,7 @@ import { adminBillingRoutes } from './modules/admin-billing.js';
 import { auditRoutes } from './modules/audit.js';
 import { billingRoutes } from './modules/billing.js';
 import { crmRoutes } from './modules/crm.js';
+import { agentRoutes } from './modules/agents.js';
 import { healthRoutes } from './modules/health.js';
 import { invitationRoutes } from './modules/invitations.js';
 import { meRoutes } from './modules/me.js';
@@ -34,6 +35,7 @@ export const allRoutes: RouteDef[] = [
   ...billingRoutes,
   ...adminBillingRoutes,
   ...crmRoutes,
+  ...agentRoutes,
 ];
 
 export function createApp(inputDeps: AppDeps): Express {

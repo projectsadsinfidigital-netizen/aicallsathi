@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@voxlead/agent-engine": "workspace:*",
     "@voxlead/database": "workspace:*",
     "@voxlead/shared-types": "workspace:*",
     "@voxlead/validation": "workspace:*",
