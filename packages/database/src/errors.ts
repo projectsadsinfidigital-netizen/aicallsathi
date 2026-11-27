@@ -48,7 +48,9 @@ export function mapDatabaseError(error: unknown): MappedDbError | null {
             ? 'SLUG_TAKEN'
             : e.constraint === 'invitations_one_pending_per_email_uidx'
               ? 'INVITATION_PENDING'
-              : 'ALREADY_EXISTS',
+              : e.constraint === 'contacts_org_email_uidx' || e.constraint === 'contacts_org_phone_uidx'
+                ? 'DUPLICATE_CONTACT'
+                : 'ALREADY_EXISTS',
       };
     case '23503': // foreign_key_violation
       return { status: 422, code: 'INVALID_REFERENCE' };

@@ -81,9 +81,11 @@ describe('migrations', () => {
     const byRole = Object.fromEntries(rows.map((r) => [r.role, r.perms]));
     expect(byRole.owner).toEqual([...PERMISSION_KEYS].sort());
     expect(byRole.admin).toEqual([...PERMISSION_KEYS].filter((k) => k !== 'org.delete').sort());
-    for (const role of ['manager', 'sales_agent', 'viewer']) {
-      expect(byRole[role]).toEqual(['members.read', 'org.read']);
-    }
+    expect(byRole.manager).toEqual(
+      ['leads.assign', 'leads.delete', 'leads.import_export', 'leads.read', 'leads.view_all', 'leads.write', 'members.read', 'org.read'],
+    );
+    expect(byRole.sales_agent).toEqual(['leads.read', 'leads.write', 'members.read', 'org.read']);
+    expect(byRole.viewer).toEqual(['leads.read', 'leads.view_all', 'members.read', 'org.read']);
   });
 
   it('creates a profile automatically for each new auth user', async () => {

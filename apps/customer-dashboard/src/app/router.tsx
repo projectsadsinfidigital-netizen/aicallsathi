@@ -11,6 +11,11 @@ import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 import { InvoiceDetailPage } from '@/pages/billing/InvoiceDetailPage';
+import { ContactDetailPage, ContactsPage } from '@/pages/crm/ContactsPage';
+import { CrmSettingsPage } from '@/pages/crm/CrmSettingsPage';
+import { LeadDetailPage } from '@/pages/crm/LeadDetailPage';
+import { LeadsPage } from '@/pages/crm/LeadsPage';
+import { PipelinePage } from '@/pages/crm/PipelinePage';
 import { InvoicesPage } from '@/pages/billing/InvoicesPage';
 import { MockCheckoutPage } from '@/pages/billing/MockCheckoutPage';
 import { SubscriptionPage } from '@/pages/billing/SubscriptionPage';
@@ -25,6 +30,9 @@ import { NAV_ITEMS } from './navigation';
 
 const AVAILABLE_PAGES: Record<string, ComponentType> = {
   overview: OverviewPage,
+  leads: LeadsPage,
+  contacts: ContactsPage,
+  pipeline: PipelinePage,
   team: TeamPage,
   subscription: SubscriptionPage,
   invoices: InvoicesPage,
@@ -57,6 +65,9 @@ const orgChildren: RouteObject[] = [
   }),
   { path: 'subscription/mock-checkout/:subscriptionId', element: <MockCheckoutPage /> },
   { path: 'invoices/:invoiceId', element: <InvoiceDetailPage /> },
+  { path: 'leads/settings', element: <CrmSettingsPage /> },
+  { path: 'leads/:leadId', element: <LeadDetailPage /> },
+  { path: 'contacts/:contactId', element: <ContactDetailPage /> },
   { path: '*', element: <NotFoundPage /> },
 ];
 

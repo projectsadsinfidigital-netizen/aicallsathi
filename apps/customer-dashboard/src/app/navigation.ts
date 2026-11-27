@@ -36,9 +36,9 @@ export interface NavItem {
 /** The 19 customer dashboard sections, in navigation order. */
 export const NAV_ITEMS: NavItem[] = [
   { slug: 'overview', label: 'Overview', icon: LayoutDashboard, status: 'available', phase: 1, description: 'Organization summary.' },
-  { slug: 'leads', label: 'Leads', icon: Users, status: 'planned', phase: 3, description: 'Capture, qualify, assign and track leads with custom fields, tags, notes, tasks and CSV import/export.' },
-  { slug: 'contacts', label: 'Contacts', icon: Contact, status: 'planned', phase: 3, description: 'A single contact record across calls, messages and website activity.' },
-  { slug: 'pipeline', label: 'Pipeline', icon: KanbanSquare, status: 'planned', phase: 3, description: 'Customizable lead stages from New to Converted, with configurable lead scoring.' },
+  { slug: 'leads', label: 'Leads', icon: Users, status: 'available', phase: 3, description: 'Capture, qualify, assign and track leads with custom fields, tags, notes, tasks and CSV import/export.' },
+  { slug: 'contacts', label: 'Contacts', icon: Contact, status: 'available', phase: 3, description: 'A single contact record across calls, messages and website activity.' },
+  { slug: 'pipeline', label: 'Pipeline', icon: KanbanSquare, status: 'available', phase: 3, description: 'Customizable lead stages from New to Converted, with configurable lead scoring.' },
   { slug: 'agents', label: 'AI Agent Studio', icon: Bot, status: 'planned', phase: 4, description: 'Build, test, version and publish AI voice agents from industry templates.' },
   { slug: 'campaigns', label: 'Campaigns', icon: Megaphone, status: 'planned', phase: 7, description: 'Scheduled calling campaigns with consent checks, calling windows, retries and emergency stop.' },
   { slug: 'calls', label: 'Calls', icon: Phone, status: 'planned', phase: 6, description: 'Inbound and outbound AI calls with provider-confirmed status, transcripts and summaries.' },

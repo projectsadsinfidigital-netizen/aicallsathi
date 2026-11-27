@@ -34,6 +34,13 @@ export const PERMISSION_KEYS = [
   'audit.read',
   'billing.read',
   'billing.manage',
+  'leads.read',
+  'leads.view_all',
+  'leads.write',
+  'leads.assign',
+  'leads.delete',
+  'leads.import_export',
+  'crm.configure',
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 

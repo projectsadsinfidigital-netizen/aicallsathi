@@ -34,6 +34,8 @@ export interface HandlerContext<B, Q> {
 export interface HandlerResult {
   status?: number;
   data?: unknown;
+  /** Send a file download instead of the JSON envelope. */
+  file?: { contentType: string; filename: string; body: string };
 }
 
 export interface RouteDef<BS extends z.ZodType = z.ZodType, QS extends z.ZodType = z.ZodType> {
@@ -117,6 +119,13 @@ export function buildRouter(
           },
         };
         const result = (await def.handler(ctx as never)) ?? {};
+        if (result.file) {
+          res.setHeader('Content-Type', result.file.contentType);
+          res.setHeader('Content-Disposition', `attachment; filename="${result.file.filename.replace(/[^A-Za-z0-9._-]/g, '_')}"`);
+          res.setHeader('Cache-Control', 'no-store');
+          res.status(200).send(result.file.body);
+          return;
+        }
         const status = result.status ?? (result.data === undefined ? 204 : 200);
         if (status === 204) res.status(204).end();
         else res.status(status).json({ data: result.data });
