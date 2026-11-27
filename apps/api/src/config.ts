@@ -1,10 +1,16 @@
-import { INTEGRATION_ENVIRONMENTS } from '@voxlead/shared-types';
+import { BILLING_MODES, INTEGRATION_ENVIRONMENTS, type BillingMode } from '@voxlead/shared-types';
 import { z } from 'zod';
 
 const booleanish = z
   .enum(['true', 'false', '1', '0', ''])
   .optional()
   .transform((v) => v === 'true' || v === '1');
+
+const optionalSecret = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v ? v : undefined));
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -17,6 +23,8 @@ const envSchema = z.object({
 
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DATABASE_SSL: booleanish,
+  /** Path to a PEM CA certificate to trust (Supabase's root CA for hosted projects). */
+  DATABASE_SSL_CA_FILE: z.string().optional().or(z.literal('').transform(() => undefined)),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
 
   SUPABASE_URL: z.url(),
@@ -36,7 +44,57 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60_000),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
   RATE_LIMIT_SENSITIVE_MAX: z.coerce.number().int().min(1).default(20),
+
+  /**
+   * VoxLead subscription billing environment (VoxLead's OWN Razorpay/Stripe
+   * merchant accounts — never customer provider usage). Defaults to mock and is
+   * never switched automatically.
+   */
+  BILLING_MODE: z.enum(BILLING_MODES).default('mock'),
+  BILLING_GRACE_DAYS: z.coerce.number().int().min(0).max(30).default(7),
+  BILLING_ALLOW_PAUSE: booleanish,
+  RAZORPAY_KEY_ID: optionalSecret,
+  RAZORPAY_KEY_SECRET: optionalSecret,
+  RAZORPAY_WEBHOOK_SECRET: optionalSecret,
+  STRIPE_SECRET_KEY: optionalSecret,
+  STRIPE_WEBHOOK_SECRET: optionalSecret,
 });
+
+export interface BillingConfig {
+  mode: BillingMode;
+  graceDays: number;
+  allowPause: boolean;
+  razorpay?: { keyId: string; keySecret: string; webhookSecret: string };
+  stripe?: { secretKey: string; webhookSecret: string };
+}
+
+/**
+ * Resolves provider credentials for the billing mode. Credentials must match the
+ * mode (test keys in sandbox, live keys in live) so a misconfiguration can never
+ * charge real money from a sandbox deployment or vice versa. Providers with
+ * incomplete credentials are simply unavailable (checkout returns 503).
+ */
+export function resolveBillingConfig(e: z.infer<typeof envSchema>): BillingConfig {
+  const mode = e.BILLING_MODE;
+  const config: BillingConfig = { mode, graceDays: e.BILLING_GRACE_DAYS, allowPause: e.BILLING_ALLOW_PAUSE };
+  if (mode === 'mock') return config;
+
+  const rzpPrefix = mode === 'live' ? 'rzp_live_' : 'rzp_test_';
+  if (e.RAZORPAY_KEY_ID && e.RAZORPAY_KEY_SECRET && e.RAZORPAY_WEBHOOK_SECRET) {
+    if (!e.RAZORPAY_KEY_ID.startsWith(rzpPrefix)) {
+      throw new Error(`BILLING_MODE=${mode} requires a Razorpay key id starting with "${rzpPrefix}".`);
+    }
+    config.razorpay = { keyId: e.RAZORPAY_KEY_ID, keySecret: e.RAZORPAY_KEY_SECRET, webhookSecret: e.RAZORPAY_WEBHOOK_SECRET };
+  }
+  const stripePrefix = mode === 'live' ? 'sk_live_' : 'sk_test_';
+  if (e.STRIPE_SECRET_KEY && e.STRIPE_WEBHOOK_SECRET) {
+    if (!e.STRIPE_SECRET_KEY.startsWith(stripePrefix)) {
+      throw new Error(`BILLING_MODE=${mode} requires a Stripe secret key starting with "${stripePrefix}".`);
+    }
+    config.stripe = { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET };
+  }
+  return config;
+}
 
 export interface ApiConfig {
   nodeEnv: 'development' | 'test' | 'production';
@@ -44,13 +102,14 @@ export interface ApiConfig {
   host: string;
   logLevel: string;
   integrationMode: (typeof INTEGRATION_ENVIRONMENTS)[number];
-  database: { url: string; ssl: boolean; poolMax: number };
+  database: { url: string; ssl: boolean; sslCaFile?: string; poolMax: number };
   supabase: { url: string; jwtSecret?: string; jwtIssuer: string };
   corsOrigins: string[];
   publicAppUrl: string;
   trustProxyHops: number;
   enableApiDocs: boolean;
   rateLimit: { windowMs: number; max: number; sensitiveMax: number };
+  billing: BillingConfig;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
@@ -67,7 +126,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     host: e.API_HOST,
     logLevel: e.LOG_LEVEL,
     integrationMode: e.VOXLEAD_INTEGRATION_MODE,
-    database: { url: e.DATABASE_URL, ssl: e.DATABASE_SSL, poolMax: e.DATABASE_POOL_MAX },
+    database: {
+      url: e.DATABASE_URL,
+      ssl: e.DATABASE_SSL,
+      sslCaFile: e.DATABASE_SSL_CA_FILE,
+      poolMax: e.DATABASE_POOL_MAX,
+    },
     supabase: {
       url: supabaseUrl,
       jwtSecret: e.SUPABASE_JWT_SECRET,
@@ -82,5 +146,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
       max: e.RATE_LIMIT_MAX,
       sensitiveMax: e.RATE_LIMIT_SENSITIVE_MAX,
     },
+    billing: resolveBillingConfig(e),
   };
 }

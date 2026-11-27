@@ -10,7 +10,12 @@ export const healthRoutes = [
     auth: false,
     responses: { 200: 'Service is running' },
     handler: async ({ deps }) => ({
-      data: { status: 'ok', service: 'api', integrationMode: deps.config.integrationMode },
+      data: {
+        status: 'ok',
+        service: 'api',
+        integrationMode: deps.config.integrationMode,
+        billingMode: deps.config.billing.mode,
+      },
     }),
   }),
   defineRoute({

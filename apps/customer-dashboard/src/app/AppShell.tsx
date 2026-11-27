@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { AudioLines, Check, ChevronsUpDown, LogOut, Menu, Plus, UserRound, X } from 'lucide-react';
 import * as React from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/auth/AuthProvider';
+import { daysUntil, useBillingState } from '@/hooks/use-billing';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -14,9 +15,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/primitives';
 import { EmptyState, ErrorState, FullPageSpinner } from '@/components/ui/states';
-import { rememberOrganization, useCurrentMembership } from '@/hooks/use-me';
+import { can, rememberOrganization, useCurrentMembership } from '@/hooks/use-me';
 import { api } from '@/lib/api';
-import { cn, initials } from '@/lib/utils';
+import { cn, formatDate, initials } from '@/lib/utils';
 import { ROLE_LABELS } from '@voxlead/shared-types';
 import { NAV_ITEMS } from './navigation';
 
@@ -152,6 +153,56 @@ function IntegrationModeBadge() {
   );
 }
 
+/** Subscription warnings shown on every page (except the Subscription page itself). */
+function SubscriptionBanner({ orgId }: { orgId: string }) {
+  const { membership } = useCurrentMembership();
+  const { data } = useBillingState(orgId);
+  const { pathname } = useLocation();
+  if (!data || pathname.endsWith('/subscription') || pathname.includes('/subscription/')) return null;
+  const canManage = can(membership, 'billing.manage');
+  const cta = canManage ? (
+    <Link to={`/o/${orgId}/subscription`} className="font-medium underline underline-offset-2">
+      {data.state === 'none' ? 'Choose a plan' : 'Manage subscription'}
+    </Link>
+  ) : (
+    <span>Ask an owner or admin to manage the subscription.</span>
+  );
+  const trialDays = daysUntil(data.subscription?.trialEndsAt);
+  let tone: 'info' | 'warning' | 'destructive' | null = null;
+  let message = '';
+  if (data.state === 'none') {
+    tone = 'info';
+    message = 'Choose a plan or start a free trial to unlock VoxLead.';
+  } else if (data.state === 'trialing' && trialDays !== null && trialDays <= 5) {
+    tone = 'info';
+    message = `Your free trial ends in ${trialDays} ${trialDays === 1 ? 'day' : 'days'}.`;
+  } else if (data.state === 'grace') {
+    tone = 'warning';
+    message = `Your last payment failed. Access continues until ${data.subscription?.graceEndsAt ? formatDate(data.subscription.graceEndsAt) : 'the grace period ends'}.`;
+  } else if (data.state === 'paused') {
+    tone = 'warning';
+    message = 'Your subscription is paused. Features are unavailable; your data is kept.';
+  } else if (data.state === 'expired') {
+    tone = 'destructive';
+    message = 'Your subscription has ended. Your data is safe. Renew to use VoxLead features again.';
+  }
+  if (!tone) return null;
+  return (
+    <div
+      role={tone === 'destructive' ? 'alert' : 'status'}
+      className={cn(
+        'flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-2 text-sm sm:px-6',
+        tone === 'info' && 'bg-primary/5',
+        tone === 'warning' && 'bg-warning/15',
+        tone === 'destructive' && 'bg-destructive/10 text-destructive',
+      )}
+    >
+      <span>{message}</span>
+      {cta}
+    </div>
+  );
+}
+
 export function AppShell() {
   const { membership, orgId, isLoading, error, refetch, data } = useCurrentMembership();
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -222,6 +273,7 @@ export function AppShell() {
           <IntegrationModeBadge />
           <UserMenu />
         </header>
+        <SubscriptionBanner orgId={orgId} />
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-6xl">
             <Outlet />

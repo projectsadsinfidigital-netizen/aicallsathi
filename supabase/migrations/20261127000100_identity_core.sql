@@ -392,6 +392,15 @@ create trigger on_auth_user_email_changed
   when (old.email is distinct from new.email)
   execute function app.handle_auth_user_email_change();
 
+-- Backfill profiles for users who signed up before this migration ran.
+insert into public.profiles (id, email, full_name)
+select
+  u.id,
+  lower(coalesce(u.email, '')),
+  nullif(left(btrim(coalesce(u.raw_user_meta_data ->> 'full_name', '')), 120), '')
+from auth.users u
+on conflict (id) do nothing;
+
 -- default_organization_id must point to an org the user actually belongs to.
 create or replace function app.validate_profile_default_org()
 returns trigger

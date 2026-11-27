@@ -4,7 +4,7 @@
  * IDOR (using their own org id with another tenant's member/invitation ids).
  */
 import type { Database } from '@voxlead/database';
-import { addMemberViaInvitation, createTestUser, type TestUser } from '@voxlead/database/testing';
+import { activateTestSubscription, addMemberViaInvitation, createTestUser, type TestUser } from '@voxlead/database/testing';
 import type { Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { api, setupTestApp, tokenFor } from './helpers.js';
@@ -42,6 +42,8 @@ beforeAll(async () => {
   const b = (await api(app, tokenB).post('/organizations', { name: 'Tenant B' })).body.data.organization;
   orgB = b.id;
   orgBSlug = b.slug;
+  await activateTestSubscription(db, orgA);
+  await activateTestSubscription(db, orgB);
   await addMemberViaInvitation(db, userB, orgB, memberOfB, 'viewer');
   invitationIdInB = (
     await api(app, tokenB).post(`/organizations/${orgB}/invitations`, { email: 'pending@tenant-b.test', role: 'viewer' })

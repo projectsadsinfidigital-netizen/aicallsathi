@@ -35,14 +35,19 @@ export function withUserContext<T>(
  * Runs `fn` as `service_role` (bypasses RLS). Reserved for trusted system work
  * such as health checks, webhooks and background jobs. Never call this with
  * user-controlled organization IDs without performing authorization first.
+ *
+ * `actorUserId` attributes audit-log entries to the user on whose (already
+ * authorized) behalf the work is done; it grants no extra privileges.
  */
 export function withServiceContext<T>(
   db: Database,
   meta: RequestMeta,
   fn: (tx: Queryable) => Promise<T>,
+  opts: { actorUserId?: string } = {},
 ): Promise<T> {
   return db.transaction(async (tx) => {
-    await tx.query(`select set_config('request.jwt.claims', '', true)`);
+    const claims = opts.actorUserId ? JSON.stringify({ sub: opts.actorUserId, role: 'service_role' }) : '';
+    await tx.query(`select set_config('request.jwt.claims', $1, true)`, [claims]);
     await applyRequestMeta(tx, meta);
     await tx.query('set local role service_role');
     return fn(tx);

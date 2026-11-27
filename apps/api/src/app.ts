@@ -8,7 +8,11 @@ import { errorHandler, notFoundHandler } from './http/error-handler.js';
 import { HttpError, messageFor } from './http/errors.js';
 import { requestId } from './http/middleware.js';
 import { buildRouter, type RouteDef } from './http/route.js';
+import { createProviderRegistry } from './billing/providers/index.js';
+import { BillingService } from './billing/service.js';
+import { adminBillingRoutes } from './modules/admin-billing.js';
 import { auditRoutes } from './modules/audit.js';
+import { billingRoutes } from './modules/billing.js';
 import { healthRoutes } from './modules/health.js';
 import { invitationRoutes } from './modules/invitations.js';
 import { meRoutes } from './modules/me.js';
@@ -26,9 +30,19 @@ export const allRoutes: RouteDef[] = [
   ...memberRoutes,
   ...invitationRoutes,
   ...auditRoutes,
+  ...billingRoutes,
+  ...adminBillingRoutes,
 ];
 
-export function createApp(deps: AppDeps): Express {
+export function createApp(inputDeps: AppDeps): Express {
+  const billingProviders = inputDeps.billingProviders ?? createProviderRegistry(inputDeps.config.billing);
+  const deps: AppDeps = {
+    ...inputDeps,
+    billingProviders,
+    billing:
+      inputDeps.billing ??
+      new BillingService({ db: inputDeps.db, config: inputDeps.config, logger: inputDeps.logger, providers: billingProviders }),
+  };
   const { config, logger } = deps;
   const app = express();
 
@@ -50,7 +64,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(
     cors({
       origin: (origin, cb) => cb(null, !origin || config.corsOrigins.includes(origin)),
-      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
       allowedHeaders: ['Authorization', 'Content-Type', 'X-Request-Id'],
       exposedHeaders: ['X-Request-Id', 'RateLimit', 'RateLimit-Policy', 'Retry-After'],
       credentials: false,
@@ -76,6 +90,30 @@ export function createApp(deps: AppDeps): Express {
     identifier: 'sensitive',
     handler: limitHandler,
   });
+
+  // Payment provider webhooks need the exact raw bytes for signature checks, so
+  // they are registered BEFORE the JSON body parser. No user auth: the HMAC
+  // signature (verified in BillingService.handleWebhook) is the authentication.
+  const webhookHandler =
+    (provider: 'razorpay' | 'stripe'): express.RequestHandler =>
+    async (req, res, next) => {
+      try {
+        const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+        const headers: Record<string, string | undefined> = {};
+        for (const [key, value] of Object.entries(req.headers)) headers[key.toLowerCase()] = Array.isArray(value) ? value[0] : value;
+        const result = await deps.billing!.handleWebhook(provider, raw, headers, {
+          requestId: req.requestId,
+          ip: req.ip,
+          userAgent: req.get('user-agent'),
+        });
+        res.status(200).json({ data: { received: true, duplicate: result.duplicate } });
+      } catch (error) {
+        next(error);
+      }
+    };
+  const rawBody = express.raw({ type: () => true, limit: '1mb' });
+  app.post(`${API_BASE_PATH}/webhooks/razorpay`, globalLimiter, rawBody, webhookHandler('razorpay'));
+  app.post(`${API_BASE_PATH}/webhooks/stripe`, globalLimiter, rawBody, webhookHandler('stripe'));
 
   app.use(express.json({ limit: '100kb', strict: true }));
 

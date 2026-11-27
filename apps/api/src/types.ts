@@ -2,6 +2,8 @@ import type { AuthClaims, Database } from '@voxlead/database';
 import type { OrganizationStatus, PermissionKey, RoleKey } from '@voxlead/shared-types';
 import type { Logger } from 'pino';
 import type { TokenVerifier } from './auth/token-verifier.js';
+import type { ProviderRegistry } from './billing/providers/index.js';
+import type { BillingService } from './billing/service.js';
 import type { ApiConfig } from './config.js';
 
 export interface AppDeps {
@@ -9,6 +11,19 @@ export interface AppDeps {
   db: Database;
   verifyToken: TokenVerifier;
   logger: Logger;
+  /** Payment providers for VoxLead subscription billing. Defaults from config.billing. */
+  billingProviders?: ProviderRegistry;
+  /** Created by createApp. */
+  billing?: BillingService;
+}
+
+/** Billing state attached by the billing gate middleware (see RouteDef.billing). */
+export interface BillingGateState {
+  hasAccess: boolean;
+  state: string;
+  features: Record<string, boolean>;
+  limits: Record<string, number | null>;
+  usage: Record<string, number>;
 }
 
 export interface OrgContext {
@@ -26,6 +41,7 @@ declare global {
       requestId: string;
       auth?: { claims: AuthClaims; userId: string };
       org?: OrgContext;
+      billingState?: BillingGateState;
     }
   }
 }

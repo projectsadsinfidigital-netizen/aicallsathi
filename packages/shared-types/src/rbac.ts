@@ -22,7 +22,7 @@ export const ROLE_LABELS: Record<RoleKey, string> = {
   viewer: 'Viewer',
 };
 
-/** Phase 1 permission keys (must match DB seed; verified by a DB test). */
+/** Permission keys (must match DB seed; verified by a DB test). */
 export const PERMISSION_KEYS = [
   'org.read',
   'org.update',
@@ -32,6 +32,8 @@ export const PERMISSION_KEYS = [
   'members.update_role',
   'members.remove',
   'audit.read',
+  'billing.read',
+  'billing.manage',
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 

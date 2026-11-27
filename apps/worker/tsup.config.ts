@@ -1,4 +1,4 @@
-import { defineConfig } from 'tsup';
+﻿import { defineConfig } from 'tsup';
 
 export default defineConfig({
   entry: ['src/index.ts'],
@@ -8,4 +8,6 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   noExternal: [/^@voxlead\//],
+  // pg is CommonJS and must stay external; PGlite is test-only.
+  external: ['pg', '@electric-sql/pglite'],
 });

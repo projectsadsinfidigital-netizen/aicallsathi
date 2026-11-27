@@ -10,6 +10,10 @@ import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
+import { InvoiceDetailPage } from '@/pages/billing/InvoiceDetailPage';
+import { InvoicesPage } from '@/pages/billing/InvoicesPage';
+import { MockCheckoutPage } from '@/pages/billing/MockCheckoutPage';
+import { SubscriptionPage } from '@/pages/billing/SubscriptionPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
 import { OverviewPage } from '@/pages/OverviewPage';
 import { PlannedFeaturePage } from '@/pages/PlannedFeaturePage';
@@ -22,6 +26,8 @@ import { NAV_ITEMS } from './navigation';
 const AVAILABLE_PAGES: Record<string, ComponentType> = {
   overview: OverviewPage,
   team: TeamPage,
+  subscription: SubscriptionPage,
+  invoices: InvoicesPage,
   settings: SettingsPage,
 };
 
@@ -49,6 +55,8 @@ const orgChildren: RouteObject[] = [
     if (item.status === 'available' && !Page) throw new Error(`Nav item "${item.slug}" is marked available but has no page.`);
     return { path: item.slug, element: Page ? <Page /> : <PlannedFeaturePage item={item} /> };
   }),
+  { path: 'subscription/mock-checkout/:subscriptionId', element: <MockCheckoutPage /> },
+  { path: 'invoices/:invoiceId', element: <InvoiceDetailPage /> },
   { path: '*', element: <NotFoundPage /> },
 ];
 

@@ -4,9 +4,17 @@ import express, { type NextFunction, type Request, type RequestHandler, type Res
 import type { z } from 'zod';
 import type { AppDeps, OrgContext } from '../types.js';
 import { HttpError } from './errors.js';
-import { loadOrganization, requireActiveOrganization, requireAuth, requirePermission } from './middleware.js';
+import {
+  loadOrganization,
+  requireActiveOrganization,
+  requireAuth,
+  requireBilling,
+  requirePermission,
+  requireSuperadmin,
+  type BillingGate,
+} from './middleware.js';
 
-export type HttpMethod = 'get' | 'post' | 'patch' | 'delete';
+export type HttpMethod = 'get' | 'post' | 'patch' | 'put' | 'delete';
 
 export interface HandlerContext<B, Q> {
   req: Request;
@@ -37,6 +45,10 @@ export interface RouteDef<BS extends z.ZodType = z.ZodType, QS extends z.ZodType
   /** Defaults to true. */
   auth?: boolean;
   permission?: PermissionKey;
+  /** Platform Superadmins only. */
+  superadmin?: boolean;
+  /** Subscription / entitlement enforcement (routes under /organizations/:orgId). */
+  billing?: BillingGate;
   /** Reject writes while the organization is suspended. */
   requireActiveOrg?: boolean;
   /** Apply the stricter "sensitive" rate limit. */
@@ -80,8 +92,10 @@ export function buildRouter(
     chain.push(validateIdParams);
     if (def.auth !== false) chain.push(requireAuth(deps));
     if (def.path.includes(':orgId')) chain.push(loadOrganization(deps));
+    if (def.superadmin) chain.push(requireSuperadmin(deps));
     if (def.requireActiveOrg) chain.push(requireActiveOrganization);
     if (def.permission) chain.push(requirePermission(def.permission));
+    if (def.billing) chain.push(requireBilling(deps, def.billing));
 
     chain.push(async (req: Request, res: Response, next: NextFunction) => {
       try {

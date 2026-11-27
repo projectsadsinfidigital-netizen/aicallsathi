@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { withUserContext } from '@voxlead/database';
-import type { OrganizationStatus, PermissionKey, RoleKey } from '@voxlead/shared-types';
+import type { FeatureKey, LimitKey, OrganizationStatus, PermissionKey, RoleKey } from '@voxlead/shared-types';
 import type { RequestHandler } from 'express';
-import type { AppDeps } from '../types.js';
-import { HttpError } from './errors.js';
+import type { AppDeps, BillingGateState } from '../types.js';
+import { HttpError, messageFor } from './errors.js';
 
 const REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,128}$/;
 
@@ -92,6 +92,66 @@ export const requireActiveOrganization: RequestHandler = (req, _res, next) => {
   }
   next();
 };
+
+/** Platform Superadmins only (public.platform_admins), checked in the database. */
+export function requireSuperadmin(deps: AppDeps): RequestHandler {
+  return async (req, _res, next) => {
+    try {
+      const auth = req.auth;
+      if (!auth) throw new HttpError(401, 'NOT_AUTHENTICATED', 'Sign in to continue.');
+      const { rows } = await withUserContext(deps.db, auth.claims, { requestId: req.requestId }, (tx) =>
+        tx.query<{ ok: boolean }>(`select app.is_superadmin() as ok`),
+      );
+      if (!rows[0]?.ok) throw new HttpError(403, 'SUPERADMIN_REQUIRED', messageFor('SUPERADMIN_REQUIRED'));
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+export interface BillingGate {
+  /** Require a subscription state that grants access (trialing/active/grace). */
+  access?: boolean;
+  /** Require a plan feature. */
+  feature?: FeatureKey;
+  /** Require headroom under a plan limit (currently: team_members). */
+  limit?: LimitKey;
+}
+
+/**
+ * Entitlement enforcement in the backend. Reads the access state computed by the
+ * database (public.get_billing_state) for the :orgId organization.
+ */
+export function requireBilling(deps: AppDeps, gate: BillingGate): RequestHandler {
+  return async (req, _res, next) => {
+    try {
+      const auth = req.auth;
+      if (!auth || !req.org) throw new HttpError(401, 'NOT_AUTHENTICATED', 'Sign in to continue.');
+      const { rows } = await withUserContext(deps.db, auth.claims, { requestId: req.requestId }, (tx) =>
+        tx.query<{ state: BillingGateState }>(`select public.get_billing_state($1) as state`, [req.org!.id]),
+      );
+      const state = rows[0]!.state;
+      req.billingState = state;
+      if ((gate.access || gate.feature || gate.limit) && !state.hasAccess) {
+        throw new HttpError(402, 'SUBSCRIPTION_REQUIRED', messageFor('SUBSCRIPTION_REQUIRED'), { state: state.state });
+      }
+      if (gate.feature && !state.features[gate.feature]) {
+        throw new HttpError(402, 'FEATURE_NOT_IN_PLAN', messageFor('FEATURE_NOT_IN_PLAN'), { feature: gate.feature });
+      }
+      if (gate.limit) {
+        const limit = state.limits[gate.limit];
+        const used = state.usage[gate.limit] ?? 0;
+        if (limit !== null && limit !== undefined && used >= limit) {
+          throw new HttpError(402, 'PLAN_LIMIT_REACHED', messageFor('PLAN_LIMIT_REACHED'), { limit: gate.limit, max: limit, used });
+        }
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
 
 export function requirePermission(permission: PermissionKey): RequestHandler {
   return (req, _res, next) => {

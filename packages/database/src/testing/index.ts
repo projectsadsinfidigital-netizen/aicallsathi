@@ -75,17 +75,56 @@ export function asUser<T>(db: Database, user: TestUser, fn: (tx: Queryable) => P
   return withUserContext(db, user.claims, { requestId: 'test' }, fn);
 }
 
-/** Creates an organization owned by `owner` through the real RPC. */
+/**
+ * Creates an organization owned by `owner` through the real RPC. By default it
+ * also gets an active paid subscription (`plan`) so feature tests are not
+ * blocked by billing; pass `plan: null` for an organization without one.
+ */
 export async function createTestOrganization(
   db: Database,
   owner: TestUser,
   name = 'Test Org',
+  opts: { plan?: string | null } = {},
 ): Promise<string> {
   const slug = `org-${randomUUID().slice(0, 8)}`;
   const { rows } = await asUser(db, owner, (tx) =>
     tx.query<{ id: string }>(`select public.create_organization($1, $2) as id`, [name, slug]),
   );
-  return rows[0]!.id;
+  const orgId = rows[0]!.id;
+  const plan = opts.plan === undefined ? 'business' : opts.plan;
+  if (plan) await activateTestSubscription(db, orgId, plan);
+  return orgId;
+}
+
+/**
+ * Gives an organization an active monthly INR subscription directly (bypassing
+ * checkout, as trusted test setup). Replaces any live subscription.
+ */
+export async function activateTestSubscription(
+  db: Database,
+  orgId: string,
+  planKey = 'business',
+  opts: { periodEnd?: string; status?: string } = {},
+): Promise<string> {
+  await db.query(
+    `update public.subscriptions set status = 'canceled', ended_at = now()
+      where organization_id = $1 and status in ('trialing', 'active', 'past_due', 'paused')`,
+    [orgId],
+  );
+  const { rows } = await db.query<{ id: string }>(
+    `insert into public.subscriptions
+       (organization_id, plan_id, plan_price_id, status, provider, environment,
+        current_period_start, current_period_end)
+     select $1, p.id, pp.id, $3, 'manual', 'mock', now(), coalesce($4::timestamptz, now() + interval '30 days')
+       from public.plans p
+       join public.plan_prices pp on pp.plan_id = p.id and pp.billing_interval = 'month'
+                                 and pp.currency = 'INR' and pp.status = 'active'
+      where p.key = $2
+     returning id`,
+    [orgId, planKey, opts.status ?? 'active', opts.periodEnd ?? null],
+  );
+  if (!rows[0]) throw new Error(`No active INR monthly price for plan "${planKey}"`);
+  return rows[0].id;
 }
 
 /**

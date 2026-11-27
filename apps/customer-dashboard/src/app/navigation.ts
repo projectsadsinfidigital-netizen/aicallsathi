@@ -50,8 +50,8 @@ export const NAV_ITEMS: NavItem[] = [
   { slug: 'integrations', label: 'Integrations', icon: Plug, status: 'planned', phase: 5, description: 'Connect your own Sarvam, Exotel, Twilio, Plivo, WhatsApp, Meta and Google accounts.' },
   { slug: 'reports', label: 'Reports', icon: BarChart3, status: 'planned', phase: 10, description: 'Campaign, agent, call and lead-source reporting.' },
   { slug: 'team', label: 'Team', icon: Building2, status: 'available', phase: 1, description: 'Members, roles and invitations.' },
-  { slug: 'subscription', label: 'Subscription', icon: CreditCard, status: 'planned', phase: 2, description: 'Your VoxLead plan, billing cycle, upgrades and renewals.' },
-  { slug: 'invoices', label: 'Invoices', icon: Receipt, status: 'planned', phase: 2, description: 'VoxLead subscription invoices and payment history.' },
+  { slug: 'subscription', label: 'Subscription', icon: CreditCard, status: 'available', phase: 2, description: 'Your VoxLead plan, billing cycle, upgrades and renewals.' },
+  { slug: 'invoices', label: 'Invoices', icon: Receipt, status: 'available', phase: 2, description: 'VoxLead subscription invoices and payment history.' },
   { slug: 'settings', label: 'Settings', icon: Settings, status: 'available', phase: 1, description: 'Organization, profile, security and audit log.' },
   { slug: 'support', label: 'Support', icon: LifeBuoy, status: 'planned', phase: 10, description: 'Support tickets and help.' },
 ];

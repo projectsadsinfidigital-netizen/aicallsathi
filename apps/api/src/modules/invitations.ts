@@ -45,6 +45,8 @@ export const invitationRoutes = [
     tag: 'Team',
     permission: 'members.invite',
     requireActiveOrg: true,
+    // Needs an active subscription and a free seat (also enforced in the database).
+    billing: { access: true, limit: 'team_members' },
     sensitive: true,
     body: inviteMemberSchema,
     responses: {

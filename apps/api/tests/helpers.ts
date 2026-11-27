@@ -5,6 +5,7 @@ import { pino } from 'pino';
 import request from 'supertest';
 import { API_BASE_PATH, createApp } from '../src/app.js';
 import { createSupabaseTokenVerifier } from '../src/auth/token-verifier.js';
+import type { ProviderRegistry } from '../src/billing/providers/index.js';
 import { loadConfig, type ApiConfig } from '../src/config.js';
 
 export const TEST_JWT_SECRET = 'test-only-jwt-secret-with-at-least-32-chars';
@@ -26,20 +27,46 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
   return { ...base, ...overrides, rateLimit: { ...base.rateLimit, ...overrides.rateLimit } };
 }
 
-export function buildTestApp(db: Database, overrides: Partial<ApiConfig> = {}) {
+export function buildTestApp(db: Database, overrides: Partial<ApiConfig> = {}, extra: { billingProviders?: ProviderRegistry } = {}) {
   const config = testConfig(overrides);
   const verifyToken = createSupabaseTokenVerifier({
     supabaseUrl: config.supabase.url,
     issuer: config.supabase.jwtIssuer,
     jwtSecret: config.supabase.jwtSecret,
   });
-  return createApp({ config, db, verifyToken, logger: pino({ level: 'silent' }) });
+  return createApp({ config, db, verifyToken, logger: pino({ level: 'silent' }), ...extra });
 }
 
-export async function setupTestApp(overrides: Partial<ApiConfig> = {}) {
+export async function setupTestApp(overrides: Partial<ApiConfig> = {}, extra: { billingProviders?: ProviderRegistry } = {}) {
   const { db } = await createTestDatabase();
-  const app = buildTestApp(db, overrides);
+  const app = buildTestApp(db, overrides, extra);
   return { app, db };
+}
+
+export interface RecordedCall {
+  method: string;
+  url: string;
+  body: string;
+}
+
+/**
+ * A fake `fetch` for provider adapters: `routes` maps "METHOD /path" to a JSON
+ * response (or a function of the request body). Unmatched requests get a 404.
+ */
+export function fakeFetch(routes: Record<string, unknown | ((body: string) => unknown)>, calls: RecordedCall[] = []) {
+  const impl = async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? 'GET';
+    const body = typeof init?.body === 'string' ? init.body : '';
+    calls.push({ method, url: url.pathname + url.search, body });
+    const route = routes[`${method} ${url.pathname}`];
+    if (route === undefined) return new Response(JSON.stringify({ error: { description: 'not found', message: 'not found' } }), { status: 404 });
+    if (route instanceof Response) return route;
+    const payload = typeof route === 'function' ? (route as (b: string) => unknown)(body) : route;
+    if (payload instanceof Response) return payload;
+    return new Response(JSON.stringify(payload), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  return { fetch: impl as typeof fetch, calls };
 }
 
 export interface TokenOptions {
@@ -70,6 +97,7 @@ export function api(app: Parameters<typeof request>[0], token?: string) {
     get: (path: string) => withAuth(agent.get(API_BASE_PATH + path)),
     post: (path: string, body?: object) => withAuth(agent.post(API_BASE_PATH + path)).send(body ?? {}),
     patch: (path: string, body?: object) => withAuth(agent.patch(API_BASE_PATH + path)).send(body ?? {}),
+    put: (path: string, body?: object) => withAuth(agent.put(API_BASE_PATH + path)).send(body ?? {}),
     delete: (path: string, body?: object) => withAuth(agent.delete(API_BASE_PATH + path)).send(body ?? {}),
   };
 }

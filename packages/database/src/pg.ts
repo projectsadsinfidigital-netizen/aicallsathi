@@ -6,6 +6,11 @@ export interface PgDatabaseOptions {
   maxConnections?: number;
   /** Enable TLS (required for hosted Supabase). */
   ssl?: boolean;
+  /**
+   * PEM certificate authority to trust for TLS, e.g. Supabase's root CA
+   * (Dashboard → Database → SSL Configuration). The server certificate is always verified.
+   */
+  sslCa?: string;
   applicationName?: string;
 }
 
@@ -14,7 +19,9 @@ export function createPgDatabase(options: PgDatabaseOptions): Database {
   const pool = new pg.Pool({
     connectionString: options.connectionString,
     max: options.maxConnections ?? 10,
-    ssl: options.ssl ? { rejectUnauthorized: true } : undefined,
+    ssl: options.ssl
+      ? { rejectUnauthorized: true, ...(options.sslCa ? { ca: options.sslCa } : {}) }
+      : undefined,
     application_name: options.applicationName ?? 'voxlead',
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,

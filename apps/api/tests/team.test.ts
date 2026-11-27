@@ -1,5 +1,5 @@
 import type { Database } from '@voxlead/database';
-import { addMemberViaInvitation, createTestUser, type TestUser } from '@voxlead/database/testing';
+import { activateTestSubscription, addMemberViaInvitation, createTestUser, type TestUser } from '@voxlead/database/testing';
 import type { Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { api, setupTestApp, tokenFor } from './helpers.js';
@@ -24,6 +24,7 @@ beforeAll(async () => {
   viewerToken = await tokenFor(viewer);
   const res = await api(app, ownerToken).post('/organizations', { name: 'Team Co' });
   orgId = res.body.data.organization.id;
+  await activateTestSubscription(db, orgId);
   await addMemberViaInvitation(db, owner, orgId, admin, 'admin');
   await addMemberViaInvitation(db, owner, orgId, viewer, 'viewer');
 });

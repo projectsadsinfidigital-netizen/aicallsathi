@@ -15,6 +15,7 @@ interface PgLikeError {
 
 const VX_STATUS: Record<string, number> = {
   VX401: 401,
+  VX402: 402,
   VX403: 403,
   VX404: 404,
   VX409: 409,

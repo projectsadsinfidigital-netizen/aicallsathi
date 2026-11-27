@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createPgDatabase } from '@voxlead/database';
 import { pino } from 'pino';
 import { createApp } from './app.js';
@@ -22,6 +23,7 @@ if (config.integrationMode !== 'mock') {
 const db = createPgDatabase({
   connectionString: config.database.url,
   ssl: config.database.ssl,
+  sslCa: config.database.sslCaFile ? readFileSync(config.database.sslCaFile, 'utf8') : undefined,
   maxConnections: config.database.poolMax,
   applicationName: 'voxlead-api',
 });

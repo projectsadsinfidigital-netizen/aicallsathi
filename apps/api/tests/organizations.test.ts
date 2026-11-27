@@ -1,5 +1,5 @@
 import type { Database } from '@voxlead/database';
-import { addMemberViaInvitation, createTestUser, type TestUser } from '@voxlead/database/testing';
+import { activateTestSubscription, addMemberViaInvitation, createTestUser, type TestUser } from '@voxlead/database/testing';
 import { slugSchema } from '@voxlead/validation';
 import type { Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -24,6 +24,7 @@ afterAll(() => db.close());
 async function createOrg(name = 'Acme Realty', extra: object = {}) {
   const res = await api(app, ownerToken).post('/organizations', { name, ...extra });
   expect(res.status).toBe(201);
+  await activateTestSubscription(db, res.body.data.organization.id);
   return res.body.data as { organization: { id: string; slug: string; name: string }; role: string; permissions: string[] };
 }
 
