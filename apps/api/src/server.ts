@@ -1,0 +1,48 @@
+import { createPgDatabase } from '@voxlead/database';
+import { pino } from 'pino';
+import { createApp } from './app.js';
+import { createSupabaseTokenVerifier } from './auth/token-verifier.js';
+import { loadConfig } from './config.js';
+
+const config = loadConfig();
+const logger = pino({
+  level: config.logLevel,
+  ...(config.nodeEnv === 'development'
+    ? { transport: { target: 'pino-pretty', options: { colorize: true, translateTime: 'HH:MM:ss' } } }
+    : {}),
+});
+
+if (config.integrationMode !== 'mock') {
+  logger.warn(
+    { integrationMode: config.integrationMode },
+    'Integration mode is not "mock". Provider adapters are not implemented in Phase 1; no external calls are made.',
+  );
+}
+
+const db = createPgDatabase({
+  connectionString: config.database.url,
+  ssl: config.database.ssl,
+  maxConnections: config.database.poolMax,
+  applicationName: 'voxlead-api',
+});
+
+const verifyToken = createSupabaseTokenVerifier({
+  supabaseUrl: config.supabase.url,
+  issuer: config.supabase.jwtIssuer,
+  jwtSecret: config.supabase.jwtSecret,
+});
+
+const app = createApp({ config, db, verifyToken, logger });
+const server = app.listen(config.port, config.host, () => {
+  logger.info(`VoxLead API listening on http://localhost:${config.port}/api/v1 (docs: /api/docs)`);
+});
+
+function shutdown(signal: string) {
+  logger.info({ signal }, 'shutting down');
+  server.close(() => {
+    db.close().finally(() => process.exit(0));
+  });
+  setTimeout(() => process.exit(1), 10_000).unref();
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

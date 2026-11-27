@@ -1,0 +1,81 @@
+import type { ComponentType } from 'react';
+import { createBrowserRouter, Link, Navigate, type RouteObject } from 'react-router';
+import { GuestOnly, RequireAuth } from '@/auth/guards';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/states';
+import { AcceptInvitationPage } from '@/pages/AcceptInvitationPage';
+import { AuthCallbackPage } from '@/pages/auth/AuthCallbackPage';
+import { CheckEmailPage } from '@/pages/auth/CheckEmailPage';
+import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
+import { LoginPage } from '@/pages/auth/LoginPage';
+import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
+import { OnboardingPage } from '@/pages/OnboardingPage';
+import { OverviewPage } from '@/pages/OverviewPage';
+import { PlannedFeaturePage } from '@/pages/PlannedFeaturePage';
+import { RootRedirect } from '@/pages/RootRedirect';
+import { SettingsPage } from '@/pages/SettingsPage';
+import { TeamPage } from '@/pages/TeamPage';
+import { AppShell } from './AppShell';
+import { NAV_ITEMS } from './navigation';
+
+const AVAILABLE_PAGES: Record<string, ComponentType> = {
+  overview: OverviewPage,
+  team: TeamPage,
+  settings: SettingsPage,
+};
+
+export function NotFoundPage() {
+  return (
+    <div className="mx-auto max-w-lg p-8">
+      <EmptyState
+        title="Page not found"
+        description="The page you are looking for does not exist."
+        action={
+          <Button asChild>
+            <Link to="/">Go home</Link>
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
+/** Every navigation item maps to a working page or a clearly marked planned page. */
+const orgChildren: RouteObject[] = [
+  { index: true, element: <Navigate to="overview" replace /> },
+  ...NAV_ITEMS.map((item): RouteObject => {
+    const Page = AVAILABLE_PAGES[item.slug];
+    if (item.status === 'available' && !Page) throw new Error(`Nav item "${item.slug}" is marked available but has no page.`);
+    return { path: item.slug, element: Page ? <Page /> : <PlannedFeaturePage item={item} /> };
+  }),
+  { path: '*', element: <NotFoundPage /> },
+];
+
+export const routes: RouteObject[] = [
+  {
+    element: <GuestOnly />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+    ],
+  },
+  { path: '/check-email', element: <CheckEmailPage /> },
+  { path: '/auth/callback', element: <AuthCallbackPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
+  {
+    element: <RequireAuth />,
+    children: [
+      { path: '/', element: <RootRedirect /> },
+      { path: '/onboarding', element: <OnboardingPage /> },
+      { path: '/invitations/accept', element: <AcceptInvitationPage /> },
+      { path: '/o/:orgId', element: <AppShell />, children: orgChildren },
+    ],
+  },
+  { path: '*', element: <NotFoundPage /> },
+];
+
+export function createAppRouter() {
+  return createBrowserRouter(routes);
+}

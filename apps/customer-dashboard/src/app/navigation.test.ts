@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { NAV_ITEMS } from './navigation';
+import { routes } from './router';
+
+const EXPECTED_ORDER = [
+  'Overview', 'Leads', 'Contacts', 'Pipeline', 'AI Agent Studio', 'Campaigns', 'Calls', 'Conversations',
+  'Messages', 'Workflows', 'Appointments', 'Website Integration', 'Integrations', 'Reports', 'Team',
+  'Subscription', 'Invoices', 'Settings', 'Support',
+];
+
+describe('navigation', () => {
+  it('has the 19 required sections in order', () => {
+    expect(NAV_ITEMS.map((n) => n.label)).toEqual(EXPECTED_ORDER);
+  });
+
+  it('has unique slugs', () => {
+    expect(new Set(NAV_ITEMS.map((n) => n.slug)).size).toBe(NAV_ITEMS.length);
+  });
+
+  it('marks only Phase 1 features as available', () => {
+    const available = NAV_ITEMS.filter((n) => n.status === 'available').map((n) => n.slug);
+    expect(available).toEqual(['overview', 'team', 'settings']);
+    for (const item of NAV_ITEMS.filter((n) => n.status === 'planned')) {
+      expect(item.phase).toBeGreaterThanOrEqual(2);
+      expect(item.description.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('registers a route for every navigation item', () => {
+    const authed = routes.find((r) => r.children?.some((c) => c.path === '/o/:orgId'));
+    const org = authed!.children!.find((c) => c.path === '/o/:orgId')!;
+    const paths = org.children!.map((c) => c.path).filter(Boolean);
+    for (const item of NAV_ITEMS) expect(paths).toContain(item.slug);
+  });
+});

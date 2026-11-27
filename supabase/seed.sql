@@ -1,0 +1,13 @@
+-- VoxLead local seed (runs after migrations on `supabase db reset`).
+--
+-- System roles and permissions are created by migrations, not here.
+-- Users are created through Supabase Auth (register in the dashboard, then
+-- confirm the email in the local mail viewer: http://127.0.0.1:54324).
+--
+-- To make a registered local user a VoxLead Superadmin, run in Supabase Studio
+-- (http://127.0.0.1:54323 -> SQL editor):
+--
+--   insert into public.platform_admins (user_id)
+--   select id from public.profiles where email = 'you@example.com';
+--
+select 1;

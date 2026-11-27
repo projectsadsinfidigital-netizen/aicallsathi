@@ -1,0 +1,28 @@
+{
+  "name": "voxlead",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VoxLead — multi-tenant AI voice calling, lead generation, CRM and automation SaaS",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter ./apps/api --filter ./apps/customer-dashboard dev",
+    "dev:api": "pnpm --filter @voxlead/api dev",
+    "dev:web": "pnpm --filter @voxlead/customer-dashboard dev",
+    "dev:worker": "pnpm --filter @voxlead/worker dev",
+    "dev:voice": "pnpm --filter @voxlead/voice-service dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "test:db": "pnpm --filter @voxlead/database test",
+    "test:api": "pnpm --filter @voxlead/api test",
+    "test:web": "pnpm --filter @voxlead/customer-dashboard test",
+    "test:e2e": "pnpm --filter @voxlead/customer-dashboard test:e2e",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:status": "supabase status"
+  }
+}

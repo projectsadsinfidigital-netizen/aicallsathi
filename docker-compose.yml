@@ -1,0 +1,69 @@
+# VoxLead local services.
+#
+# Supabase (Postgres, Auth, Storage, Studio, mail viewer) is managed by the
+# Supabase CLI, not by this file:  supabase start
+#
+# Default:            docker compose up -d            -> Redis only
+# Containerized apps: docker compose --profile apps up -d --build
+#   (apps reach Supabase on the host via host.docker.internal)
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  api:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        APP: api
+    env_file: .env
+    environment:
+      API_HOST: 0.0.0.0
+      DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:54322/postgres
+      SUPABASE_URL: http://host.docker.internal:54321
+      SUPABASE_JWT_ISSUER: http://127.0.0.1:54321/auth/v1
+    ports:
+      - "127.0.0.1:4000:4000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  worker:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        APP: worker
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  voice-service:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        APP: voice-service
+    env_file: .env
+    ports:
+      - "127.0.0.1:4100:4100"
+
+volumes:
+  redis-data:
