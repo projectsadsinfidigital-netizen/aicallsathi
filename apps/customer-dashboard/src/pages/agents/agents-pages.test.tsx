@@ -79,6 +79,21 @@ describe('AgentsPage', () => {
 });
 
 describe('TestChatDialog', () => {
+  it('unmounts cleanly when scrollIntoView returns a Promise (newer Chrome)', async () => {
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = (() => Promise.resolve()) as never;
+    try {
+      const { unmount } = renderRoutes(
+        [{ path: '/o/:orgId/agents/:agentId', element: <TestChatDialog orgId="org-1" agentId="a1" target="draft" open onOpenChange={() => {}} /> }],
+        '/o/org-1/agents/a1',
+      );
+      await screen.findByText(/AI assistant calling on behalf of Acme/);
+      expect(() => unmount()).not.toThrow();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it('starts a simulated run, shows the disclosure, and sends caller messages', async () => {
     renderRoutes([{ path: '/o/:orgId/agents/:agentId', element: <TestChatDialog orgId="org-1" agentId="a1" target="draft" open onOpenChange={() => {}} /> }], '/o/org-1/agents/a1');
     expect(await screen.findByText(/AI assistant calling on behalf of Acme/)).toBeInTheDocument();

@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { createBrowserRouter, Link, Navigate, type RouteObject } from 'react-router';
+import { createBrowserRouter, Link, Navigate, useRouteError, type RouteObject } from 'react-router';
 import { GuestOnly, RequireAuth } from '@/auth/guards';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/states';
@@ -58,6 +58,28 @@ export function NotFoundPage() {
   );
 }
 
+/** Shown when a page crashes, instead of React Router's developer screen. */
+export function RouteErrorPage() {
+  const error = useRouteError();
+  if (import.meta.env.DEV) console.error(error);
+  return (
+    <div className="mx-auto max-w-lg p-8">
+      <EmptyState
+        title="Something went wrong"
+        description="This page hit an unexpected error. Reload to try again. If it keeps happening, contact support."
+        action={
+          <div className="flex gap-2">
+            <Button onClick={() => window.location.reload()}>Reload</Button>
+            <Button variant="outline" asChild>
+              <Link to="/">Go home</Link>
+            </Button>
+          </div>
+        }
+      />
+    </div>
+  );
+}
+
 /** Every navigation item maps to a working page or a clearly marked planned page. */
 const orgChildren: RouteObject[] = [
   { index: true, element: <Navigate to="overview" replace /> },
@@ -77,26 +99,32 @@ const orgChildren: RouteObject[] = [
 
 export const routes: RouteObject[] = [
   {
-    element: <GuestOnly />,
+    // Any page crash below renders a recoverable error screen.
+    errorElement: <RouteErrorPage />,
     children: [
-      { path: '/login', element: <LoginPage /> },
-      { path: '/register', element: <RegisterPage /> },
-      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      {
+        element: <GuestOnly />,
+        children: [
+          { path: '/login', element: <LoginPage /> },
+          { path: '/register', element: <RegisterPage /> },
+          { path: '/forgot-password', element: <ForgotPasswordPage /> },
+        ],
+      },
+      { path: '/check-email', element: <CheckEmailPage /> },
+      { path: '/auth/callback', element: <AuthCallbackPage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          { path: '/', element: <RootRedirect /> },
+          { path: '/onboarding', element: <OnboardingPage /> },
+          { path: '/invitations/accept', element: <AcceptInvitationPage /> },
+          { path: '/o/:orgId', element: <AppShell />, errorElement: <RouteErrorPage />, children: orgChildren },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
-  { path: '/check-email', element: <CheckEmailPage /> },
-  { path: '/auth/callback', element: <AuthCallbackPage /> },
-  { path: '/reset-password', element: <ResetPasswordPage /> },
-  {
-    element: <RequireAuth />,
-    children: [
-      { path: '/', element: <RootRedirect /> },
-      { path: '/onboarding', element: <OnboardingPage /> },
-      { path: '/invitations/accept', element: <AcceptInvitationPage /> },
-      { path: '/o/:orgId', element: <AppShell />, children: orgChildren },
-    ],
-  },
-  { path: '*', element: <NotFoundPage /> },
 ];
 
 export function createAppRouter() {

@@ -102,7 +102,11 @@ export function TestChatDialog({ orgId, agentId, target, open, onOpenChange }: {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  React.useEffect(() => bottom.current?.scrollIntoView?.({ block: 'end' }), [run?.transcript.length]);
+  React.useEffect(() => {
+    // Block body on purpose: newer browsers return a Promise from scroll methods,
+    // and React would treat a returned value as the effect's cleanup function.
+    void bottom.current?.scrollIntoView?.({ block: 'end' });
+  }, [run?.transcript.length]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

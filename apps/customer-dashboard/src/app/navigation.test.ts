@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS } from './navigation';
+import type { RouteObject } from 'react-router';
 import { routes } from './router';
 
 const EXPECTED_ORDER = [
@@ -27,8 +28,9 @@ describe('navigation', () => {
   });
 
   it('registers a route for every navigation item', () => {
-    const authed = routes.find((r) => r.children?.some((c) => c.path === '/o/:orgId'));
-    const org = authed!.children!.find((c) => c.path === '/o/:orgId')!;
+    const find = (list: RouteObject[]): RouteObject | undefined =>
+      list.map((r) => (r.path === '/o/:orgId' ? r : r.children ? find(r.children) : undefined)).find(Boolean);
+    const org = find(routes)!;
     const paths = org.children!.map((c) => c.path).filter(Boolean);
     for (const item of NAV_ITEMS) expect(paths).toContain(item.slug);
   });
