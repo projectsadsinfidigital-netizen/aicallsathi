@@ -15,6 +15,7 @@ import { crmBase, useContact, useContacts, useInvalidateCrm } from '@/hooks/use-
 import { can, useCurrentMembership } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api';
 import { formatDate } from '@/lib/utils';
+import { ConsentPanel } from './compliance';
 import { ScoreBadge, StageBadge } from './components';
 
 export function ContactsPage() {
@@ -187,7 +188,7 @@ export function ContactDetailPage() {
               ))}
               <label className="flex items-center gap-2 text-sm sm:col-span-2">
                 <input type="checkbox" checked={!!value('doNotContact')} onChange={(e) => setDraft((d) => ({ ...d, doNotContact: e.target.checked }))} />
-                Do not contact (blocks calls and messages in later phases)
+                Do not contact (blocks all calls and messages)
               </label>
             </fieldset>
           </CardContent>
@@ -209,6 +210,7 @@ export function ContactDetailPage() {
             ))}
           </CardContent>
         </Card>
+        <ConsentPanel orgId={orgId} contactId={contactId} canEdit={can(membership, 'leads.write')} />
       </div>
       <ConfirmDialog
         open={confirmDelete}

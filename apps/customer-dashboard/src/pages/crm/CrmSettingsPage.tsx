@@ -20,9 +20,10 @@ import { crmBase, crmKeys, useCrmConfig, useInvalidateCrm } from '@/hooks/use-cr
 import { can, useCurrentMembership } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { SuppressionListCard } from './compliance';
 
-const TABS = ['stages', 'tags', 'fields', 'scoring'] as const;
-const TAB_LABELS = { stages: 'Pipeline stages', tags: 'Tags & sources', fields: 'Custom fields', scoring: 'Lead scoring' };
+const TABS = ['stages', 'tags', 'fields', 'scoring', 'compliance'] as const;
+const TAB_LABELS = { stages: 'Pipeline stages', tags: 'Tags & sources', fields: 'Custom fields', scoring: 'Lead scoring', compliance: 'Suppression list' };
 const slug = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'f_$1').slice(0, 40);
 
 function useConfigAction(orgId: string) {
@@ -361,6 +362,8 @@ export function CrmSettingsPage() {
         <TagsTab orgId={orgId} config={config.data} />
       ) : tab === 'fields' ? (
         <FieldsTab orgId={orgId} config={config.data} />
+      ) : tab === 'compliance' ? (
+        <SuppressionListCard orgId={orgId} />
       ) : (
         <ScoringTab key={config.data.scoringRules.map((r) => r.id).join()} orgId={orgId} config={config.data} />
       )}

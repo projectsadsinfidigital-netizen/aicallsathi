@@ -13,7 +13,10 @@ import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 import { AgentEditorPage } from '@/pages/agents/AgentEditorPage';
 import { AgentsPage } from '@/pages/agents/AgentsPage';
 import { InvoiceDetailPage } from '@/pages/billing/InvoiceDetailPage';
+import { AppointmentsPage } from '@/pages/appointments/AppointmentsPage';
 import { CallDetailPage, CallsPage, ConversationsPage } from '@/pages/calls/calls';
+import { CampaignDetailPage, CampaignsPage } from '@/pages/campaigns/CampaignsPage';
+import { WorkflowEditorPage, WorkflowsPage } from '@/pages/workflows/WorkflowsPage';
 import { IntegrationsPage } from '@/pages/integrations/IntegrationsPage';
 import { ContactDetailPage, ContactsPage } from '@/pages/crm/ContactsPage';
 import { CrmSettingsPage } from '@/pages/crm/CrmSettingsPage';
@@ -38,8 +41,11 @@ const AVAILABLE_PAGES: Record<string, ComponentType> = {
   contacts: ContactsPage,
   pipeline: PipelinePage,
   agents: AgentsPage,
+  campaigns: CampaignsPage,
   calls: CallsPage,
   conversations: ConversationsPage,
+  workflows: WorkflowsPage,
+  appointments: AppointmentsPage,
   integrations: IntegrationsPage,
   team: TeamPage,
   subscription: SubscriptionPage,
@@ -100,6 +106,8 @@ const orgChildren: RouteObject[] = [
   { path: 'contacts/:contactId', element: <ContactDetailPage /> },
   { path: 'agents/:agentId', element: <AgentEditorPage /> },
   { path: 'calls/:callId', element: <CallDetailPage /> },
+  { path: 'campaigns/:campaignId', element: <CampaignDetailPage /> },
+  { path: 'workflows/:workflowId', element: <WorkflowEditorPage /> },
   { path: '*', element: <NotFoundPage /> },
 ];
 

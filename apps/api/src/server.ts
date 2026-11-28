@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createPgDatabase } from '@voxlead/database';
 import { pino } from 'pino';
 import { createApp } from './app.js';
+import type { Scheduler } from './automation/scheduler.js';
 import { createSupabaseTokenVerifier } from './auth/token-verifier.js';
 import { loadConfig } from './config.js';
 
@@ -39,8 +40,16 @@ const server = app.listen(config.port, config.host, () => {
   logger.info(`VoxLead API listening on http://localhost:${config.port}/api/v1 (docs: /api/docs)`);
 });
 
+// Campaign dialing + workflow runs. Disable with SCHEDULER_ENABLED=false.
+const scheduler = app.locals.scheduler as Scheduler;
+if (process.env.SCHEDULER_ENABLED !== 'false') {
+  scheduler.start(Number(process.env.SCHEDULER_INTERVAL_MS ?? 15_000));
+  logger.info('automation scheduler started');
+}
+
 function shutdown(signal: string) {
   logger.info({ signal }, 'shutting down');
+  scheduler.stop();
   server.close(() => {
     db.close().finally(() => process.exit(0));
   });

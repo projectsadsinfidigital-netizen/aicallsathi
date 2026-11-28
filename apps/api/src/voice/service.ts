@@ -15,6 +15,7 @@ import { HttpError, messageFor } from '../http/errors.js';
 import { readCredentials } from '../integrations/credentials.js';
 import { allowedEnvironments } from '../modules/integrations.js';
 import { extractionToLeadPatch } from '../modules/agents.js';
+import { checkVoiceCommunication } from '../automation/guard.js';
 import { createTwilioCall } from './twilio.js';
 
 type Row = Record<string, any>;
@@ -64,6 +65,13 @@ export class VoiceService {
     input: { providerAccountId: string; fromNumberId: string },
     lead: { id: string; contact_id: string; phone: string | null; do_not_contact: boolean },
     agent: { id: string; version_id: string; config: unknown },
+    opts: {
+      mode: 'manual' | 'campaign' | 'workflow';
+      campaignId?: string;
+      countryCode?: string | null;
+      window?: { timezone: string; start: string; end: string; days: number[] } | null;
+      extraFeature?: string;
+    } = { mode: 'manual' },
   ): Promise<string> {
     if (!lead.phone) throw fail(422, 'CONTACT_HAS_NO_PHONE');
     if (lead.do_not_contact) throw fail(409, 'DO_NOT_CONTACT');
@@ -89,15 +97,43 @@ export class VoiceService {
       for (const s of stale.rows) await this.applyStatus(tx, s.id, 'failed', { source: 'system', payload: { reason: 'stale' } });
       const active = (await tx.query<{ n: number }>(`select count(*)::int n from public.calls where organization_id = $1 and status in ('queued','initiated','ringing','in_progress')`, [actor.orgId])).rows[0]!.n;
       if (active >= this.d.config.voice.maxActiveCallsPerOrg) throw fail(429, 'TOO_MANY_ACTIVE_CALLS', { max: this.d.config.voice.maxActiveCallsPerOrg });
+
+      // Full pre-communication check at the moment of dialing (logged).
+      const guard = await checkVoiceCommunication(tx, this.d.config, {
+        orgId: actor.orgId,
+        contactId: lead.contact_id,
+        toNumber: lead.phone,
+        actorUserId: actor.userId,
+        providerAccountId: acc.id,
+        action: opts.mode === 'manual' ? 'manual_call' : opts.mode === 'campaign' ? 'campaign_call' : 'workflow_call',
+        requireConsentRecord: opts.mode !== 'manual',
+        countryCode: opts.countryCode,
+        window: opts.window,
+        extraFeature: opts.extraFeature,
+        context: { leadId: lead.id, campaignId: opts.campaignId ?? null },
+      });
+      if (!guard.allowed) throw fail(409, 'COMMUNICATION_BLOCKED', { reasons: guard.reasons, checks: guard.checks });
+      let consentId = guard.consentRecordId;
+      if (!consentId) {
+        // Manual calls: the user's explicit confirmation becomes the consent evidence.
+        consentId = (
+          await tx.query<{ id: string }>(
+            `insert into public.consent_records (organization_id, contact_id, channel, purpose, source, evidence, captured_by)
+             values ($1, $2, 'voice', 'AI sales/service call', 'manual_attestation', $3, $4) returning id`,
+            [actor.orgId, lead.contact_id, `Team member confirmed the contact agreed to be called (before call on ${new Date().toISOString()}).`, actor.userId],
+          )
+        ).rows[0]!.id;
+      }
       const call = (
         await tx.query<Row>(
           `insert into public.calls (organization_id, direction, lead_id, contact_id, agent_id, agent_version_id, provider_account_id, provider, environment,
-                                     from_number, to_number, consent_reference, consent_details, agent_config, initiated_by)
-           values ($1, 'outbound', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'manual_attestation', $11::jsonb, $12::jsonb, $13) returning *`,
+                                     from_number, to_number, consent_reference, consent_details, agent_config, initiated_by, campaign_id)
+           values ($1, 'outbound', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14, $15) returning *`,
           [
             actor.orgId, lead.id, lead.contact_id, agent.id, agent.version_id, acc.id, acc.provider, acc.environment, num.e164, lead.phone,
-            JSON.stringify({ confirmedBy: actor.userId, confirmedAt: new Date().toISOString(), statement: 'User confirmed the contact agreed to be called.' }),
-            JSON.stringify(config), actor.userId,
+            guard.consentRecordId ? 'consent_record' : 'manual_attestation',
+            JSON.stringify({ consentRecordId: consentId, mode: opts.mode, confirmedBy: actor.userId, checkedAt: new Date().toISOString() }),
+            JSON.stringify(config), actor.userId, opts.campaignId ?? null,
           ],
         )
       ).rows[0]!;
@@ -267,5 +303,21 @@ export class VoiceService {
       );
     }
     await addEvent(tx, call, 'system', 'call.post_processed', null, { disposition });
+    if (call.campaign_id && call.lead_id) await this.onCampaignCallEnded(tx, call.campaign_id, call.lead_id, callId, call.status);
+  }
+
+  /** Campaign bookkeeping when one of its calls ends: done, retry later, or give up. */
+  private async onCampaignCallEnded(tx: Queryable, campaignId: string, leadId: string, callId: string, status: CallStatus) {
+    const c = (await tx.query<Row>(`select * from public.campaigns where id = $1`, [campaignId])).rows[0];
+    const cl = (await tx.query<Row>(`select * from public.campaign_leads where campaign_id = $1 and lead_id = $2 for update`, [campaignId, leadId])).rows[0];
+    if (!c || !cl) return;
+    const retryable = (c.retry_on as string[]).includes(status) && cl.attempts < c.max_attempts && !['stopped', 'completed'].includes(c.status);
+    const next = status === 'completed' ? 'completed' : retryable ? 'retry_wait' : 'failed';
+    await tx.query(
+      `update public.campaign_leads set status = $2, last_outcome = $3, last_call_id = $5,
+              next_attempt_at = case when $2 = 'retry_wait' then now() + make_interval(mins => $4) else null end
+        where id = $1 and status = 'in_progress'`,
+      [cl.id, next, status, c.retry_delay_minutes, callId],
+    );
   }
 }

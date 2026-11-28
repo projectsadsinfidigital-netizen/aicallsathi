@@ -48,6 +48,11 @@ export const PERMISSION_KEYS = [
   'integrations.manage',
   'calls.read',
   'calls.make',
+  'campaigns.manage',
+  'workflows.manage',
+  'appointments.manage',
+  'calendars.manage',
+  'compliance.manage',
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 

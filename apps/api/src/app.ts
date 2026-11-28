@@ -17,6 +17,8 @@ import { crmRoutes } from './modules/crm.js';
 import { agentRoutes } from './modules/agents.js';
 import { integrationRoutes } from './modules/integrations.js';
 import { callRoutes } from './modules/calls.js';
+import { automationRoutes } from './modules/automation.js';
+import { Scheduler } from './automation/scheduler.js';
 import { VoiceService } from './voice/service.js';
 import { createTwilioVoiceRouter } from './voice/webhooks.js';
 import { healthRoutes } from './modules/health.js';
@@ -42,6 +44,7 @@ export const allRoutes: RouteDef[] = [
   ...agentRoutes,
   ...integrationRoutes,
   ...callRoutes,
+  ...automationRoutes,
 ];
 
 export function createApp(inputDeps: AppDeps): Express {
@@ -56,6 +59,7 @@ export function createApp(inputDeps: AppDeps): Express {
   deps.voice ??= new VoiceService({ db: deps.db, config: deps.config, logger: deps.logger, fetch: deps.providerFetch ?? fetch });
   const { config, logger } = deps;
   const app = express();
+  app.locals.scheduler = new Scheduler(deps);
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxyHops);

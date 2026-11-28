@@ -20,7 +20,7 @@ describe('navigation', () => {
 
   it('marks only delivered (Phase 1–6) features as available', () => {
     const available = NAV_ITEMS.filter((n) => n.status === 'available').map((n) => n.slug);
-    expect(available).toEqual(['overview', 'leads', 'contacts', 'pipeline', 'agents', 'calls', 'conversations', 'integrations', 'team', 'subscription', 'invoices', 'settings']);
+    expect(available).toEqual(['overview', 'leads', 'contacts', 'pipeline', 'agents', 'campaigns', 'calls', 'conversations', 'workflows', 'appointments', 'integrations', 'team', 'subscription', 'invoices', 'settings']);
     for (const item of NAV_ITEMS.filter((n) => n.status === 'planned')) {
       expect(item.phase).toBeGreaterThanOrEqual(7);
       expect(item.description.length).toBeGreaterThan(10);
