@@ -46,6 +46,8 @@ export const PERMISSION_KEYS = [
   'agents.publish',
   'integrations.read',
   'integrations.manage',
+  'calls.read',
+  'calls.make',
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 

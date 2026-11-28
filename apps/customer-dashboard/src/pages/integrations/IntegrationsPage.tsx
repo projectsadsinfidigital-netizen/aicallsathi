@@ -147,6 +147,43 @@ function ConnectDialog({ orgId, provider, catalog, onClose }: { orgId: string; p
   );
 }
 
+const PublicUrlContext = React.createContext<string | null>(null);
+
+function InboundAgentSelect({ orgId, accountId, numberId, value }: { orgId: string; accountId: string; numberId: string; value: string | null }) {
+  const invalidate = useInvalidate(orgId);
+  const agents = useQuery({
+    queryKey: ['org', orgId, 'agents', 'list', 'active'],
+    queryFn: ({ signal }) => api.get<Array<{ id: string; name: string; status: string }>>(`/organizations/${orgId}/agents?status=active`, signal),
+  });
+  const set = useMutation({
+    mutationFn: (inboundAgentId: string | null) => api.patch(`${base(orgId)}/${accountId}/numbers/${numberId}`, { inboundAgentId }),
+    onSuccess: () => (toast.success('Inbound agent updated.'), invalidate()),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <NativeSelect aria-label="Inbound agent" className="h-7 w-56 text-xs" value={value ?? ''} onChange={(e) => set.mutate(e.target.value || null)}>
+      <option value="">No inbound agent</option>
+      {agents.data?.filter((a) => a.status === 'published').map((a) => (
+        <option key={a.id} value={a.id}>
+          Inbound: {a.name}
+        </option>
+      ))}
+    </NativeSelect>
+  );
+}
+
+function InboundUrls({ numberId }: { numberId: string }) {
+  const publicUrl = React.useContext(PublicUrlContext);
+  if (!publicUrl) return <p className="text-xs text-muted-foreground">Set PUBLIC_API_URL on the server to receive inbound calls.</p>;
+  return (
+    <p className="text-xs text-muted-foreground">
+      In your Twilio console, set this number&apos;s “A call comes in” webhook (HTTP POST) to{' '}
+      <code className="break-all">{`${publicUrl}/api/v1/webhooks/voice/twilio/numbers/${numberId}/voice`}</code> and “Call status changes” to{' '}
+      <code className="break-all">{`${publicUrl}/api/v1/webhooks/voice/twilio/status`}</code>.
+    </p>
+  );
+}
+
 function AccountPanel({ orgId, account, provider, canManage }: { orgId: string; account: ProviderAccountDTO; provider?: ProviderDefinitionDTO; canManage: boolean }) {
   const invalidate = useInvalidate(orgId);
   const [open, setOpen] = React.useState(false);
@@ -252,12 +289,20 @@ function AccountPanel({ orgId, account, provider, canManage }: { orgId: string; 
               {detail.data?.phoneNumbers.length === 0 && <p className="text-muted-foreground">No numbers.</p>}
               <ul className="space-y-1">
                 {detail.data?.phoneNumbers.map((n) => (
-                  <li key={n.id} className="flex items-center gap-2">
-                    <span className="tabular-nums">{n.e164}</span>
-                    <span className="text-muted-foreground">{n.friendlyName}</span>
-                    <Badge variant="outline">{n.source}</Badge>
-                    {n.voiceEnabled && <Badge variant="outline">voice</Badge>}
-                    {n.smsEnabled && <Badge variant="outline">sms</Badge>}
+                  <li key={n.id} className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="tabular-nums">{n.e164}</span>
+                      <span className="text-muted-foreground">{n.friendlyName}</span>
+                      <Badge variant="outline">{n.source}</Badge>
+                      {n.voiceEnabled && <Badge variant="outline">voice</Badge>}
+                      {n.smsEnabled && <Badge variant="outline">sms</Badge>}
+                      {account.provider === 'twilio' && n.voiceEnabled && canManage && !disconnected && (
+                        <InboundAgentSelect orgId={orgId} accountId={account.id} numberId={n.id} value={n.inboundAgentId} />
+                      )}
+                    </div>
+                    {account.provider === 'twilio' && n.inboundAgentId && (
+                      <InboundUrls numberId={n.id} />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -330,6 +375,7 @@ export function IntegrationsPage() {
   const categories = [...new Set(providers.map((p) => p.category))];
 
   return (
+    <PublicUrlContext.Provider value={catalog.data.publicApiUrl}>
     <div className="space-y-6">
       <PageHeader title="Integrations" description="Connect your own provider accounts. You pay providers directly for usage; VoxLead never bills or pays for it." />
       {catalog.data.maxEnvironment === 'mock' && (
@@ -390,5 +436,6 @@ export function IntegrationsPage() {
       ))}
       {connecting && <ConnectDialog orgId={orgId} provider={connecting} catalog={catalog.data} onClose={() => setConnecting(null)} />}
     </div>
+    </PublicUrlContext.Provider>
   );
 }

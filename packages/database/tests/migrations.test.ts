@@ -82,10 +82,10 @@ describe('migrations', () => {
     expect(byRole.owner).toEqual([...PERMISSION_KEYS].sort());
     expect(byRole.admin).toEqual([...PERMISSION_KEYS].filter((k) => k !== 'org.delete').sort());
     expect(byRole.manager).toEqual(
-      ['agents.manage', 'agents.read', 'integrations.read', 'leads.assign', 'leads.delete', 'leads.import_export', 'leads.read', 'leads.view_all', 'leads.write', 'members.read', 'org.read'],
+      ['agents.manage', 'agents.read', 'calls.make', 'calls.read', 'integrations.read', 'leads.assign', 'leads.delete', 'leads.import_export', 'leads.read', 'leads.view_all', 'leads.write', 'members.read', 'org.read'],
     );
-    expect(byRole.sales_agent).toEqual(['agents.read', 'leads.read', 'leads.write', 'members.read', 'org.read']);
-    expect(byRole.viewer).toEqual(['agents.read', 'leads.read', 'leads.view_all', 'members.read', 'org.read']);
+    expect(byRole.sales_agent).toEqual(['agents.read', 'calls.make', 'calls.read', 'leads.read', 'leads.write', 'members.read', 'org.read']);
+    expect(byRole.viewer).toEqual(['agents.read', 'calls.read', 'leads.read', 'leads.view_all', 'members.read', 'org.read']);
   });
 
   it('creates a profile automatically for each new auth user', async () => {

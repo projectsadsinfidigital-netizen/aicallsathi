@@ -8,8 +8,8 @@ Phases are delivered and reviewed one at a time. A 12-week schedule is a plannin
 | 2 | Subscription system: plans, entitlements, Razorpay + Stripe (verified webhooks, idempotency), invoices, billing UI | Complete |
 | 3 | CRM: leads, contacts, pipeline, custom fields, notes, tasks, import/export, activity, scoring | Complete |
 | 4 | AI Agent Studio: agents, templates, versions, knowledge base, mock conversation engine, extraction | Complete |
-| 5 | Integration manager: encrypted customer-owned credentials, adapters, mock/sandbox, connection tests | **Complete — awaiting review** |
-| 6 | Voice engine: call orchestration, Sarvam/Exotel (+ Twilio/Plivo) adapters, webhooks, transcripts | Not started |
+| 5 | Integration manager: encrypted customer-owned credentials, adapters, mock/sandbox, connection tests | Complete |
+| 6 | Voice engine: call orchestration, Twilio + simulator calling, signed webhooks, transcripts, post-call CRM updates | **Complete — awaiting review** |
 | 7 | Campaigns, workflows, appointments: scheduling, retries, consent checks, workflow builder | Not started |
 | 8 | Messaging & lead sources: WhatsApp Cloud API, Meta & Google lead forms, SMS, email, public API | Not started |
 | 9 | Website integration: domain verification, widget, chatbot, form builder, analytics | Not started |

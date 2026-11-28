@@ -16,6 +16,9 @@ import { billingRoutes } from './modules/billing.js';
 import { crmRoutes } from './modules/crm.js';
 import { agentRoutes } from './modules/agents.js';
 import { integrationRoutes } from './modules/integrations.js';
+import { callRoutes } from './modules/calls.js';
+import { VoiceService } from './voice/service.js';
+import { createTwilioVoiceRouter } from './voice/webhooks.js';
 import { healthRoutes } from './modules/health.js';
 import { invitationRoutes } from './modules/invitations.js';
 import { meRoutes } from './modules/me.js';
@@ -38,6 +41,7 @@ export const allRoutes: RouteDef[] = [
   ...crmRoutes,
   ...agentRoutes,
   ...integrationRoutes,
+  ...callRoutes,
 ];
 
 export function createApp(inputDeps: AppDeps): Express {
@@ -49,6 +53,7 @@ export function createApp(inputDeps: AppDeps): Express {
       inputDeps.billing ??
       new BillingService({ db: inputDeps.db, config: inputDeps.config, logger: inputDeps.logger, providers: billingProviders }),
   };
+  deps.voice ??= new VoiceService({ db: deps.db, config: deps.config, logger: deps.logger, fetch: deps.providerFetch ?? fetch });
   const { config, logger } = deps;
   const app = express();
 
@@ -120,6 +125,8 @@ export function createApp(inputDeps: AppDeps): Express {
   const rawBody = express.raw({ type: () => true, limit: '1mb' });
   app.post(`${API_BASE_PATH}/webhooks/razorpay`, globalLimiter, rawBody, webhookHandler('razorpay'));
   app.post(`${API_BASE_PATH}/webhooks/stripe`, globalLimiter, rawBody, webhookHandler('stripe'));
+  // Twilio voice webhooks (form-encoded, signature-verified with each customer's own auth token).
+  app.use(`${API_BASE_PATH}/webhooks/voice/twilio`, globalLimiter, createTwilioVoiceRouter(deps, deps.voice));
 
   app.use(express.json({ limit: '100kb', strict: true }));
 

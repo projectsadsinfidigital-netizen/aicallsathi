@@ -4,6 +4,7 @@ import type { Logger } from 'pino';
 import type { TokenVerifier } from './auth/token-verifier.js';
 import type { ProviderRegistry } from './billing/providers/index.js';
 import type { BillingService } from './billing/service.js';
+import type { VoiceService } from './voice/service.js';
 import type { ApiConfig } from './config.js';
 
 export interface AppDeps {
@@ -17,6 +18,8 @@ export interface AppDeps {
   billing?: BillingService;
   /** HTTP client for customer provider APIs (stubbed in tests). Defaults to global fetch. */
   providerFetch?: typeof fetch;
+  /** Created by createApp. */
+  voice?: VoiceService;
 }
 
 /** Billing state attached by the billing gate middleware (see RouteDef.billing). */

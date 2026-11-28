@@ -64,6 +64,13 @@ const envSchema = z.object({
   CREDENTIALS_ENCRYPTION_KEY: optionalSecret,
   /** The previous key during rotation (still decrypts, never encrypts). */
   CREDENTIALS_ENCRYPTION_KEY_PREVIOUS: optionalSecret,
+
+  /**
+   * Public HTTPS base URL of this API as providers reach it (e.g. an ngrok/Cloudflare
+   * tunnel in development). Required for real calls: providers send call events here.
+   */
+  PUBLIC_API_URL: z.url({ protocol: /^https$/ }).optional().or(z.literal('').transform(() => undefined)),
+  MAX_ACTIVE_CALLS_PER_ORG: z.coerce.number().int().min(1).max(100).default(5),
 });
 
 function resolveKeyring(e: z.infer<typeof envSchema>): Keyring | undefined {
@@ -124,6 +131,7 @@ export interface ApiConfig {
   billing: BillingConfig;
   /** Undefined when CREDENTIALS_ENCRYPTION_KEY is not set (only mock integrations can be connected). */
   credentialsKeyring?: Keyring;
+  voice: { publicApiUrl?: string; maxActiveCallsPerOrg: number };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
@@ -162,5 +170,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     },
     billing: resolveBillingConfig(e),
     credentialsKeyring: resolveKeyring(e),
+    voice: { publicApiUrl: e.PUBLIC_API_URL?.replace(/\/+$/, ''), maxActiveCallsPerOrg: e.MAX_ACTIVE_CALLS_PER_ORG },
   };
 }

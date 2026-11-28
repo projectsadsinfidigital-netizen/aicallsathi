@@ -13,6 +13,7 @@ import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 import { AgentEditorPage } from '@/pages/agents/AgentEditorPage';
 import { AgentsPage } from '@/pages/agents/AgentsPage';
 import { InvoiceDetailPage } from '@/pages/billing/InvoiceDetailPage';
+import { CallDetailPage, CallsPage, ConversationsPage } from '@/pages/calls/calls';
 import { IntegrationsPage } from '@/pages/integrations/IntegrationsPage';
 import { ContactDetailPage, ContactsPage } from '@/pages/crm/ContactsPage';
 import { CrmSettingsPage } from '@/pages/crm/CrmSettingsPage';
@@ -37,6 +38,8 @@ const AVAILABLE_PAGES: Record<string, ComponentType> = {
   contacts: ContactsPage,
   pipeline: PipelinePage,
   agents: AgentsPage,
+  calls: CallsPage,
+  conversations: ConversationsPage,
   integrations: IntegrationsPage,
   team: TeamPage,
   subscription: SubscriptionPage,
@@ -96,6 +99,7 @@ const orgChildren: RouteObject[] = [
   { path: 'leads/:leadId', element: <LeadDetailPage /> },
   { path: 'contacts/:contactId', element: <ContactDetailPage /> },
   { path: 'agents/:agentId', element: <AgentEditorPage /> },
+  { path: 'calls/:callId', element: <CallDetailPage /> },
   { path: '*', element: <NotFoundPage /> },
 ];
 

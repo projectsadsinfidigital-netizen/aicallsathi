@@ -52,6 +52,8 @@ export interface IntegrationCatalogDTO {
   /** Highest environment this server allows (VOXLEAD_INTEGRATION_MODE). */
   maxEnvironment: IntegrationEnvironment;
   credentialsEncryptionReady: boolean;
+  /** Public base URL providers use for webhooks (null when not configured). */
+  publicApiUrl: string | null;
 }
 
 export interface PhoneNumberDTO {
@@ -62,6 +64,8 @@ export interface PhoneNumberDTO {
   smsEnabled: boolean;
   source: 'synced' | 'manual' | 'mock';
   syncedAt: string | null;
+  /** Published agent answering inbound calls to this number (Phase 6). */
+  inboundAgentId: string | null;
 }
 
 export interface IntegrationEventDTO {

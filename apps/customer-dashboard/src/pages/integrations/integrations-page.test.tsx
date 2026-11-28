@@ -18,6 +18,7 @@ vi.mock('@/hooks/use-me', async (importOriginal) => ({
 const catalog: IntegrationCatalogDTO = {
   maxEnvironment: 'sandbox',
   credentialsEncryptionReady: true,
+  publicApiUrl: null,
   providers: [
     {
       key: 'twilio', name: 'Twilio', category: 'telephony', description: 'International voice', availability: 'available', environments: ['sandbox', 'live'],

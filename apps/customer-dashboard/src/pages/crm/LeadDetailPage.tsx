@@ -21,6 +21,7 @@ import { crmBase, useActivities, useCrmConfig, useInvalidateCrm, useLead, useMem
 import { can, useCurrentMembership } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api';
 import { formatDateTime } from '@/lib/utils';
+import { StartCallButton } from '../calls/calls';
 import { CustomFieldInput, ScoreBadge, StageBadge } from './components';
 
 type Draft = Record<string, unknown>;
@@ -347,11 +348,14 @@ export function LeadDetailPage() {
           </h1>
           <p className="text-sm text-muted-foreground">{[l.title, l.contact.company].filter(Boolean).join(' · ') || 'No requirement captured yet'}</p>
         </div>
+        <div className="flex gap-2">
+        {can(membership, 'calls.make') && <StartCallButton orgId={orgId} leadId={l.id} disabled={!l.contact.phone || l.contact.doNotContact} />}
         {can(membership, 'leads.delete') && (
           <Button variant="outline" size="sm" className="text-destructive" onClick={() => setConfirmDelete(true)}>
             <Trash2 aria-hidden /> Delete
           </Button>
         )}
+        </div>
       </div>
       {l.contact.doNotContact && (
         <Alert variant="destructive" title="Do not contact">

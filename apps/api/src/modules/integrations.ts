@@ -62,7 +62,7 @@ async function loadDetail(tx: Queryable, orgId: string, id: string): Promise<Pro
   const events = await tx.query<Row>(`select * from public.integration_events where provider_account_id = $1 order by created_at desc limit 25`, [id]);
   return {
     ...toAccount(rows[0]),
-    phoneNumbers: numbers.rows.map((n) => ({ id: n.id, e164: n.e164, friendlyName: n.friendly_name, voiceEnabled: n.voice_enabled, smsEnabled: n.sms_enabled, source: n.source, syncedAt: iso(n.synced_at) })),
+    phoneNumbers: numbers.rows.map((n) => ({ id: n.id, e164: n.e164, friendlyName: n.friendly_name, voiceEnabled: n.voice_enabled, smsEnabled: n.sms_enabled, source: n.source, syncedAt: iso(n.synced_at), inboundAgentId: n.inbound_agent_id ?? null })),
     events: events.rows.map((e) => ({ id: e.id, eventType: e.event_type, ok: e.ok, message: e.message, createdAt: iso(e.created_at)! })),
   };
 }
@@ -179,6 +179,7 @@ export const integrationRoutes = [
         providers: PROVIDERS.map(catalogEntry),
         maxEnvironment: deps.config.integrationMode,
         credentialsEncryptionReady: !!deps.config.credentialsKeyring,
+        publicApiUrl: deps.config.voice.publicApiUrl ?? null,
       } satisfies IntegrationCatalogDTO,
     }),
   }),

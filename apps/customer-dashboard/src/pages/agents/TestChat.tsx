@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 
 const TEMP_VARIANT = { hot: 'success', warm: 'warning', cold: 'secondary' } as const;
 
-function ExtractionPanel({ e }: { e: ConversationExtraction }) {
+export function ExtractionPanel({ e }: { e: ConversationExtraction }) {
   const row = (label: string, value: React.ReactNode) => (
     <div className="grid grid-cols-[8rem_1fr] gap-2 py-1 text-xs">
       <dt className="text-muted-foreground">{label}</dt>
