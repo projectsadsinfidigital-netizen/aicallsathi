@@ -18,6 +18,7 @@ import { CallDetailPage, CallsPage, ConversationsPage } from '@/pages/calls/call
 import { CampaignDetailPage, CampaignsPage } from '@/pages/campaigns/CampaignsPage';
 import { WorkflowEditorPage, WorkflowsPage } from '@/pages/workflows/WorkflowsPage';
 import { IntegrationsPage } from '@/pages/integrations/IntegrationsPage';
+import { MessagesPage } from '@/pages/messages/MessagesPage';
 import { ContactDetailPage, ContactsPage } from '@/pages/crm/ContactsPage';
 import { CrmSettingsPage } from '@/pages/crm/CrmSettingsPage';
 import { LeadDetailPage } from '@/pages/crm/LeadDetailPage';
@@ -44,6 +45,7 @@ const AVAILABLE_PAGES: Record<string, ComponentType> = {
   campaigns: CampaignsPage,
   calls: CallsPage,
   conversations: ConversationsPage,
+  messages: MessagesPage,
   workflows: WorkflowsPage,
   appointments: AppointmentsPage,
   integrations: IntegrationsPage,

@@ -4,6 +4,9 @@ import {
   CONDITION_OPS,
   WORKFLOW_ACTIONS,
   WORKFLOW_TRIGGERS,
+  type MessageChannel,
+  type MessageTemplateDTO,
+  type MessagingOptionsDTO,
   type WorkflowAction,
   type WorkflowDTO,
   type WorkflowExecutionDTO,
@@ -41,7 +44,11 @@ const ACTION_LABELS: Record<WorkflowAction, string> = {
   call: 'AI call (consent checked at call time)',
   create_appointment: 'Book first free appointment slot',
   webhook: 'Send webhook (HTTPS)',
+  send_whatsapp: 'Send WhatsApp (consent checked at send time)',
+  send_sms: 'Send SMS (consent checked at send time)',
+  send_email: 'Send email (consent checked at send time)',
 };
+const ACTION_CHANNEL: Partial<Record<WorkflowAction, MessageChannel>> = { send_whatsapp: 'whatsapp', send_sms: 'sms', send_email: 'email' };
 
 export function WorkflowsPage() {
   const { orgId } = useCurrentMembership();
@@ -133,7 +140,7 @@ function NewWorkflowDialog({ orgId, open, onOpenChange }: { orgId: string; open:
 }
 
 // ------------------------------------------------------------------ builder
-type Refs = { stages: Array<{ id: string; name: string; key: string }>; tags: Array<{ id: string; name: string }>; members: Array<{ id: string; label: string }>; calendars: Array<{ id: string; name: string }>; agents: Array<{ id: string; name: string }>; lines: Array<{ accountId: string; numberId: string; e164: string; accountName: string }> };
+type Refs = { stages: Array<{ id: string; name: string; key: string }>; tags: Array<{ id: string; name: string }>; members: Array<{ id: string; label: string }>; calendars: Array<{ id: string; name: string }>; agents: Array<{ id: string; name: string }>; lines: Array<{ accountId: string; numberId: string; e164: string; accountName: string }>; senders: MessagingOptionsDTO; templates: MessageTemplateDTO[] };
 
 function ActionParams({ step, onChange, refs }: { step: Extract<WorkflowStep, { type: 'action' }>; onChange: (p: Record<string, unknown>) => void; refs: Refs }) {
   const p = step.params;
@@ -193,6 +200,29 @@ function ActionParams({ step, onChange, refs }: { step: Extract<WorkflowStep, { 
       );
     case 'webhook':
       return text('url', 'https://example.com/hook');
+    case 'send_whatsapp':
+    case 'send_sms':
+    case 'send_email': {
+      const ch = ACTION_CHANNEL[step.action]!;
+      const senders = refs.senders[ch];
+      const sender = senders.find((s) => s.accountId === p.providerAccountId);
+      return (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {sel('providerAccountId', 'Send from account', senders.map((s) => ({ id: s.accountId, name: `${s.accountName} (${s.environment})` })))}
+          {ch === 'sms' && sender && sel('fromNumberId', 'From number (first by default)', sender.numbers.map((n) => ({ id: n.id, name: n.e164 })))}
+          {sel('templateId', ch === 'whatsapp' ? 'Approved template' : 'Template (or write text below)', refs.templates.filter((t) => t.channel === ch).map((t) => ({ id: t.id, name: t.language ? `${t.name} (${t.language})` : t.name })))}
+          {ch === 'email' && !p.templateId && text('subject', 'Subject')}
+          {ch !== 'whatsapp' && !p.templateId && (
+            <Input className="sm:col-span-2" aria-label="Message text" placeholder="Hi {{first_name}}, …" value={String(p.text ?? '')} onChange={(e) => set('text', e.target.value)} />
+          )}
+          {senders.length === 0 && <p className="text-xs text-destructive sm:col-span-2">Connect an account that can send {ch} in Integrations first.</p>}
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Sent only if the lead has an active {ch} consent record and is not suppressed or marked Do Not Contact.
+            {ch === 'whatsapp' && ' Workflows send approved templates (free text is only allowed within 24 hours of the contact’s last message).'}
+          </p>
+        </div>
+      );
+    }
     default:
       return null;
   }
@@ -283,6 +313,8 @@ export function WorkflowEditorPage() {
   const members = useMembers(orgId);
   const options = useQuery({ queryKey: ['org', orgId, 'calls', 'options'], queryFn: ({ signal }) => api.get<{ agents: Refs['agents']; lines: Refs['lines'] }>(`/organizations/${orgId}/calls/options`, signal), retry: false });
   const calendars = useQuery({ queryKey: ['org', orgId, 'calendars'], queryFn: ({ signal }) => api.get<Array<{ id: string; name: string }>>(`/organizations/${orgId}/calendars`, signal) });
+  const senders = useQuery({ queryKey: ['org', orgId, 'messages', 'options'], queryFn: ({ signal }) => api.get<MessagingOptionsDTO>(`/organizations/${orgId}/messages/options`, signal), retry: false });
+  const templates = useQuery({ queryKey: ['org', orgId, 'message-templates'], queryFn: ({ signal }) => api.get<MessageTemplateDTO[]>(`/organizations/${orgId}/message-templates`, signal), retry: false });
   const [steps, setSteps] = React.useState<WorkflowStep[] | null>(null);
   React.useEffect(() => {
     if (wf.data && steps === null) setSteps(wf.data.draftDefinition.steps);
@@ -308,6 +340,8 @@ export function WorkflowEditorPage() {
     calendars: calendars.data ?? [],
     agents: options.data?.agents ?? [],
     lines: options.data?.lines ?? [],
+    senders: senders.data ?? { whatsapp: [], sms: [], email: [] },
+    templates: templates.data ?? [],
   };
   return (
     <div className="space-y-4">

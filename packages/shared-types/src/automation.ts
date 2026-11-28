@@ -98,7 +98,8 @@ export const WORKFLOW_TRIGGERS = [
   { type: 'appointment.created', label: 'Appointment created', available: true },
   { type: 'appointment.canceled', label: 'Appointment cancelled', available: true },
   { type: 'webhook.received', label: 'External webhook', available: true },
-  { type: 'whatsapp.received', label: 'WhatsApp received (Phase 8)', available: false },
+  { type: 'whatsapp.received', label: 'WhatsApp message received', available: true },
+  { type: 'sms.received', label: 'SMS received', available: true },
   { type: 'website.form_submitted', label: 'Website form submitted (Phase 9)', available: false },
   { type: 'website.chatbot_lead', label: 'Website chatbot lead (Phase 9)', available: false },
 ] as const;
@@ -115,7 +116,12 @@ export const WORKFLOW_ACTIONS = [
   'call',
   'create_appointment',
   'webhook',
+  'send_whatsapp',
+  'send_sms',
+  'send_email',
 ] as const;
+/** Actions that contact the lead (run between transactions, re-checked for consent at run time). */
+export const COMMUNICATION_ACTIONS = ['call', 'send_whatsapp', 'send_sms', 'send_email'] as const;
 export type WorkflowAction = (typeof WORKFLOW_ACTIONS)[number];
 
 export const CONDITION_FIELDS = ['stage', 'score', 'source', 'tag', 'assigned', 'location', 'purchase_timeline', 'appointment_interest', 'last_call_outcome', 'event.status'] as const;

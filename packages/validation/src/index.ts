@@ -8,3 +8,4 @@ export * from './agents.js';
 export * from './integrations.js';
 export * from './calls.js';
 export * from './automation.js';
+export * from './messaging.js';

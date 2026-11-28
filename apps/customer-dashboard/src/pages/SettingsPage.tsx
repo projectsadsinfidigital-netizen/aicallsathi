@@ -22,12 +22,14 @@ import { queryKeys } from '@/lib/query';
 import { supabase } from '@/lib/supabase';
 import { cn, formatDateTime } from '@/lib/utils';
 import { countryCodeSchema, organizationNameSchema, timezoneSchema } from '@voxlead/validation';
+import { ApiKeysTab } from './settings/ApiKeysTab';
 
 const TABS = [
   { key: 'organization', label: 'Organization' },
   { key: 'profile', label: 'Profile' },
   { key: 'security', label: 'Security' },
   { key: 'audit', label: 'Audit log' },
+  { key: 'api', label: 'API keys' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
@@ -376,7 +378,8 @@ export function SettingsPage() {
   const [params] = useSearchParams();
   if (!membership || !data) return null;
   const canAudit = can(membership, 'audit.read');
-  const tabs = TABS.filter((t) => t.key !== 'audit' || canAudit);
+  const canKeys = can(membership, 'api_keys.manage');
+  const tabs = TABS.filter((t) => (t.key !== 'audit' || canAudit) && (t.key !== 'api' || canKeys));
   const requested = params.get('tab') as TabKey | null;
   const tab: TabKey = tabs.some((t) => t.key === requested) ? requested! : 'organization';
 
@@ -402,6 +405,7 @@ export function SettingsPage() {
       {tab === 'profile' && <ProfileTab profile={data.profile} />}
       {tab === 'security' && <SecurityTab />}
       {tab === 'audit' && canAudit && <AuditTab orgId={orgId} />}
+      {tab === 'api' && canKeys && <ApiKeysTab orgId={orgId} />}
     </>
   );
 }

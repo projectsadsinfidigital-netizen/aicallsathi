@@ -14,7 +14,8 @@ import type { WorkflowCondition, WorkflowStep } from '@voxlead/shared-types';
 import { createLead, updateLead } from '../crm/service.js';
 import type { AppDeps } from '../types.js';
 import { bookAppointment, firstFreeSlot } from './appointments.js';
-import { SUGGESTED_CALLING_WINDOWS } from '@voxlead/shared-types';
+import { COMMUNICATION_ACTIONS, SUGGESTED_CALLING_WINDOWS } from '@voxlead/shared-types';
+import { sendMessage } from '../messaging/service.js';
 
 type Row = Record<string, any>;
 const MAX_DEPTH = 3;
@@ -49,8 +50,10 @@ export async function dispatchEvents(deps: AppDeps, limit = 100): Promise<number
           await tx.query<Row>(
             `select w.id, w.current_version_id, v.definition from public.workflows w join public.workflow_versions v on v.id = w.current_version_id
               where w.organization_id = $1 and w.status = 'active' and w.trigger_type = $2 and ($3::uuid is null or w.id <> $3)
-                and ($2 <> 'webhook.received' or w.id = $4)`,
-            [ev.organization_id, ev.event_type, causer ?? null, ev.entity_id],
+                and ($2 <> 'webhook.received' or w.id = $4)
+                -- Only events that happened after the workflow was first published.
+                and $5::timestamptz >= (select min(published_at) from public.workflow_versions fv where fv.workflow_id = w.id)`,
+            [ev.organization_id, ev.event_type, causer ?? null, ev.entity_id, ev.created_at],
           )
         ).rows;
         for (const wf of wfs) {
@@ -90,7 +93,7 @@ export async function runExecution(deps: AppDeps, executionId: string): Promise<
   for (let i = 0; i < 20; i++) {
     const pending = await runOnce(deps, executionId);
     if (!pending) return;
-    const outcome = await performCall(deps, pending.exec, pending.wf, pending.step);
+    const outcome = pending.step.action === 'call' ? await performCall(deps, pending.exec, pending.wf, pending.step) : await performMessage(deps, pending.exec, pending.wf, pending.step);
     await withServiceContext(deps.db, { requestId: `workflow:${executionId}` }, async (tx) => {
       const exec = (await tx.query<Row>(`select * from public.workflow_executions where id = $1 for update`, [executionId])).rows[0]!;
       const cursor: WorkflowStep[][] = exec.cursor;
@@ -140,6 +143,34 @@ async function performCall(deps: AppDeps, exec: Row, wf: Row, step: Extract<Work
   }
 }
 
+/** WhatsApp / SMS / email from a workflow: consent and every other check run again now. */
+async function performMessage(deps: AppDeps, exec: Row, wf: Row, step: Extract<WorkflowStep, { type: 'action' }>): Promise<{ status: string; message: string; retry?: boolean }> {
+  const p = step.params ?? {};
+  if (!exec.lead_id) return { status: 'skipped', message: 'Skipped: no lead for this event' };
+  const channel = step.action === 'send_whatsapp' ? 'whatsapp' : step.action === 'send_sms' ? 'sms' : 'email';
+  try {
+    const r = await sendMessage(deps, {
+      orgId: exec.organization_id,
+      actorUserId: wf.created_by,
+      channel,
+      providerAccountId: String(p.providerAccountId ?? ''),
+      leadId: exec.lead_id,
+      fromNumberId: str(p.fromNumberId) ?? undefined,
+      templateId: str(p.templateId) ?? undefined,
+      text: str(p.text) ?? undefined,
+      subject: str(p.subject) ?? undefined,
+      mode: 'workflow',
+      workflowExecutionId: exec.id,
+      requestId: `workflow:${exec.id}`,
+    });
+    if (r.blocked) return { status: 'blocked', message: `Blocked: ${r.check.reasons.join('; ')}` };
+    if (r.message.status === 'failed') return { status: 'failed', message: r.message.error ?? 'Sending failed', retry: r.retryable };
+    return { status: 'ok', message: `${channel === 'whatsapp' ? 'WhatsApp' : channel === 'sms' ? 'SMS' : 'Email'} ${r.message.status} (${r.message.id})` };
+  } catch (e) {
+    return { status: 'failed', message: e instanceof Error ? e.message : 'Sending failed' };
+  }
+}
+
 async function runOnce(deps: AppDeps, executionId: string): Promise<{ exec: Row; wf: Row; step: Extract<WorkflowStep, { type: 'action' }> } | null> {
   return withServiceContext(deps.db, { requestId: `workflow:${executionId}` }, async (tx) => {
     const exec = (await tx.query<Row>(`select * from public.workflow_executions where id = $1 and status in ('running','waiting') for update skip locked`, [executionId])).rows[0];
@@ -176,7 +207,7 @@ async function runOnce(deps: AppDeps, executionId: string): Promise<{ exec: Row;
         await log(tx, exec, step, 'ok', `${step.condition.field} ${step.condition.op} ${step.condition.value ?? ''} → ${result ? 'yes' : 'no'}`);
         continue;
       }
-      if (step.action === 'call') {
+      if ((COMMUNICATION_ACTIONS as readonly string[]).includes(step.action)) {
         // Performed outside this transaction (see runExecution).
         await tx.query(`update public.workflow_executions set cursor = $2::jsonb where id = $1`, [exec.id, JSON.stringify(cursor)]);
         return { exec, wf, step };
@@ -326,7 +357,10 @@ async function runAction(deps: AppDeps, tx: Queryable, exec: Row, wf: Row, step:
       }
     }
     case 'call':
-      // Handled by performCall between transactions.
+    case 'send_whatsapp':
+    case 'send_sms':
+    case 'send_email':
+      // Handled by performCall / performMessage between transactions.
       throw new StepError('Internal: call steps run outside transactions', true);
     case 'create_appointment': {
       const lead = await needLead();

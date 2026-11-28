@@ -3,12 +3,14 @@ import type {
   ConnectionTestResultDTO,
   IntegrationCatalogDTO,
   IntegrationEnvironment,
+  LeadFormSubmissionDTO,
   ProviderAccountDetailDTO,
   ProviderAccountDTO,
   ProviderDefinitionDTO,
 } from '@voxlead/shared-types';
 import { CheckCircle2, ExternalLink, Plug, XCircle } from 'lucide-react';
 import * as React from 'react';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { PageHeader } from '@/app/AppShell';
 import { Button } from '@/components/ui/button';
@@ -184,6 +186,65 @@ function InboundUrls({ numberId }: { numberId: string }) {
   );
 }
 
+/** Where the customer points their provider's webhooks (verified with their own secrets). */
+function WebhookSetup({ account }: { account: ProviderAccountDTO }) {
+  const publicUrl = React.useContext(PublicUrlContext);
+  const url =
+    account.provider === 'whatsapp_cloud' || account.provider === 'meta_lead_ads'
+      ? `${publicUrl}/api/v1/webhooks/meta/${account.id}`
+      : account.provider === 'google_ads_leads'
+        ? `${publicUrl}/api/v1/webhooks/google-leads/${account.id}`
+        : null;
+  if (!url) return null;
+  if (!publicUrl) return <Alert variant="warning" title="Set PUBLIC_API_URL on the server to receive webhooks from this provider." />;
+  const how =
+    account.provider === 'whatsapp_cloud'
+      ? 'In your Meta app → WhatsApp → Configuration, set the callback URL below, enter your verify token, and subscribe to the "messages" field.'
+      : account.provider === 'meta_lead_ads'
+        ? 'In your Meta app → Webhooks (Page), set the callback URL below with your verify token, subscribe to "leadgen", and subscribe your Page to the app.'
+        : 'In Google Ads → your lead form → Lead delivery → Webhook, paste the URL below and the same webhook key, then click "Send test data".';
+  return (
+    <div className="space-y-1">
+      <h4 className="font-medium">Webhook</h4>
+      <p className="text-xs text-muted-foreground">{how}</p>
+      <code className="block break-all rounded bg-muted px-2 py-1 text-xs">{url}</code>
+    </div>
+  );
+}
+
+function LeadSubmissions({ orgId, accountId }: { orgId: string; accountId: string }) {
+  const subs = useQuery({
+    queryKey: ['org', orgId, 'integrations', accountId, 'lead-submissions'],
+    queryFn: ({ signal }) => api.get<LeadFormSubmissionDTO[]>(`${base(orgId)}/${accountId}/lead-submissions`, signal),
+  });
+  return (
+    <div>
+      <h4 className="mb-1 font-medium">Recent leads received</h4>
+      {subs.data?.length === 0 && <p className="text-muted-foreground">None yet. New leads are never called or messaged automatically.</p>}
+      <ul className="space-y-1">
+        {subs.data?.map((s) => (
+          <li key={s.id} className="flex flex-wrap items-center gap-2">
+            <Badge variant={s.status === 'failed' ? 'destructive' : s.status === 'duplicate' ? 'warning' : 'success'}>{s.status}</Badge>
+            {s.isTest && <Badge variant="outline">test</Badge>}
+            {s.leadId ? <Link to={`/o/${orgId}/leads/${s.leadId}`} className="hover:underline">Open lead</Link> : <span>{s.error}</span>}
+            <span className="text-xs text-muted-foreground">{formatDateTime(s.receivedAt)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function SmsUrls({ numberId }: { numberId: string }) {
+  const publicUrl = React.useContext(PublicUrlContext);
+  if (!publicUrl) return null;
+  return (
+    <p className="text-xs text-muted-foreground">
+      To receive SMS replies, set this number&apos;s “A message comes in” webhook (HTTP POST) to <code className="break-all">{`${publicUrl}/api/v1/webhooks/sms/twilio/numbers/${numberId}`}</code>.
+    </p>
+  );
+}
+
 function AccountPanel({ orgId, account, provider, canManage }: { orgId: string; account: ProviderAccountDTO; provider?: ProviderDefinitionDTO; canManage: boolean }) {
   const invalidate = useInvalidate(orgId);
   const [open, setOpen] = React.useState(false);
@@ -284,6 +345,9 @@ function AccountPanel({ orgId, account, provider, canManage }: { orgId: string; 
                 </div>
               </div>
             )}
+            {!disconnected && <WebhookSetup account={account} />}
+            {account.category === 'lead_source' && <LeadSubmissions orgId={orgId} accountId={account.id} />}
+            {account.category !== 'lead_source' && account.provider !== 'whatsapp_cloud' && account.provider !== 'sendgrid' && account.provider !== 'sarvam' && (
             <div>
               <h4 className="mb-1 font-medium">Phone numbers</h4>
               {detail.data?.phoneNumbers.length === 0 && <p className="text-muted-foreground">No numbers.</p>}
@@ -303,6 +367,7 @@ function AccountPanel({ orgId, account, provider, canManage }: { orgId: string; 
                     {account.provider === 'twilio' && n.inboundAgentId && (
                       <InboundUrls numberId={n.id} />
                     )}
+                    {account.provider === 'twilio' && n.smsEnabled && <SmsUrls numberId={n.id} />}
                   </li>
                 ))}
               </ul>
@@ -321,6 +386,7 @@ function AccountPanel({ orgId, account, provider, canManage }: { orgId: string; 
                 </form>
               )}
             </div>
+            )}
             <div>
               <h4 className="mb-1 font-medium">Recent activity & errors</h4>
               <ul className="space-y-1">
@@ -335,7 +401,7 @@ function AccountPanel({ orgId, account, provider, canManage }: { orgId: string; 
                 ))}
               </ul>
             </div>
-            <p className="text-xs text-muted-foreground">Usage reporting for calls and messages arrives with the voice engine (Phase 6) and messaging (Phase 8).</p>
+            <p className="text-xs text-muted-foreground">Usage and charges for calls and messages are billed by the provider to your own account.</p>
           </div>
         )}
       </CardContent>

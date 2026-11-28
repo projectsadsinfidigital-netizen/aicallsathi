@@ -110,7 +110,7 @@ describe('catalog and environments', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({ maxEnvironment: 'sandbox', credentialsEncryptionReady: true });
     const byKey = Object.fromEntries(res.body.data.providers.map((p: { key: string; availability: string }) => [p.key, p.availability]));
-    expect(byKey).toMatchObject({ mock: 'available', sarvam: 'available', exotel: 'available', twilio: 'available', plivo: 'available', whatsapp_cloud: 'planned', meta_lead_ads: 'planned' });
+    expect(byKey).toMatchObject({ mock: 'available', sarvam: 'available', exotel: 'available', twilio: 'available', plivo: 'available', whatsapp_cloud: 'available', meta_lead_ads: 'available', google_ads_leads: 'available', sendgrid: 'available' });
     expect(JSON.stringify(res.body)).not.toMatch(/"test"/);
   });
 

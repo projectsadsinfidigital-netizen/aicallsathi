@@ -59,6 +59,16 @@ actor, request id, IP and user agent. Logs are append-only for users.
 - `.env` is git-ignored; `.env.example` contains no secrets.
 - Provider credentials (Phase 5) will be encrypted server-side and never returned to clients.
 
+## Inbound webhooks and API keys (Phase 8)
+
+- Every provider webhook is verified with the customer's own secret for the account in the URL, before
+  anything is stored: Meta `X-Hub-Signature-256` (HMAC-SHA256 with the app secret) and verify token,
+  Google `google_key`, Twilio `X-Twilio-Signature`. Comparisons are constant-time. Failures return 403.
+- Public API keys (`vxk_…`) are stored only as SHA-256 hashes, are scoped (`leads:read`, `leads:write`),
+  revocable and optionally expiring, and need the `api_access` plan feature. Per-key rate limit (in memory).
+- Email unsubscribe links carry a random per-message token (only its hash is stored); the GET page asks
+  for confirmation so link scanners cannot unsubscribe people; POST supports RFC 8058 one-click.
+
 ## Compliance
 
 VoxLead will provide configurable controls (consent records per channel, suppression/DND, calling

@@ -43,7 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { slug: 'campaigns', label: 'Campaigns', icon: Megaphone, status: 'available', phase: 7, description: 'Scheduled calling campaigns with consent checks, calling windows, retries and emergency stop.' },
   { slug: 'calls', label: 'Calls', icon: Phone, status: 'available', phase: 6, description: 'Inbound and outbound AI calls with provider-confirmed status, transcripts and summaries.' },
   { slug: 'conversations', label: 'Conversations', icon: MessagesSquare, status: 'available', phase: 6, description: 'Transcripts, structured extraction and summaries for every conversation.' },
-  { slug: 'messages', label: 'Messages', icon: MessageSquare, status: 'planned', phase: 8, description: 'WhatsApp Cloud API, SMS and email messaging with templates and opt-outs.' },
+  { slug: 'messages', label: 'Messages', icon: MessageSquare, status: 'available', phase: 8, description: 'WhatsApp Cloud API, SMS and email messaging with templates and opt-outs.' },
   { slug: 'workflows', label: 'Workflows', icon: Workflow, status: 'available', phase: 7, description: 'Trigger → condition → action automations with versioning and execution logs.' },
   { slug: 'appointments', label: 'Appointments', icon: CalendarDays, status: 'available', phase: 7, description: 'Calendars, availability, booking, rescheduling and reminders.' },
   { slug: 'website', label: 'Website Integration', icon: Globe, status: 'planned', phase: 9, description: 'Connect existing websites with a universal widget: chatbot, forms, callbacks and analytics.' },

@@ -192,7 +192,7 @@ describe('workflows', () => {
   });
 
   it('refuses unavailable triggers', async () => {
-    const res = await api(app, ownerT).post(`${O()}/workflows`, { name: 'WA', triggerType: 'whatsapp.received' });
+    const res = await api(app, ownerT).post(`${O()}/workflows`, { name: 'Web', triggerType: 'website.form_submitted' });
     expect(res.body.error.code).toBe('TRIGGER_NOT_AVAILABLE');
   });
 

@@ -165,6 +165,8 @@ async function runTest(ctx: Ctx, tx: Queryable, orgId: string, accountId: string
 }
 
 const MANAGE = { permission: 'integrations.manage', requireActiveOrg: true } as const;
+/** Plan features required to connect these providers. */
+const PROVIDER_FEATURES: Record<string, string> = { whatsapp_cloud: 'whatsapp_integration', meta_lead_ads: 'meta_integration', google_ads_leads: 'google_integration' };
 
 export const integrationRoutes = [
   defineRoute({
@@ -223,6 +225,11 @@ export const integrationRoutes = [
       const { secrets, plain } = validateFields(p, body.credentials, body.config, { requireSecrets: true, requireConfig: true });
       const id = randomUUID();
       const result = await service(ctx, async (tx) => {
+        const feature = PROVIDER_FEATURES[p.key];
+        if (feature) {
+          const ent = (await tx.query<{ e: any }>(`select app.organization_entitlements($1) as e`, [org.id])).rows[0]!.e;
+          if (!ent.hasAccess || !ent.features[feature]) throw fail(403, 'FEATURE_NOT_IN_PLAN', { feature });
+        }
         const exists = await tx.query(`select 1 from public.provider_accounts where organization_id = $1 and provider = $2 and environment = $3 and status <> 'disconnected'`, [org.id, p.key, body.environment]);
         if (exists.rows[0]) throw fail(409, 'INTEGRATION_EXISTS');
         await tx.query(

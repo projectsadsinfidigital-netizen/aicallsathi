@@ -53,6 +53,9 @@ export const PERMISSION_KEYS = [
   'appointments.manage',
   'calendars.manage',
   'compliance.manage',
+  'messages.read',
+  'messages.send',
+  'api_keys.manage',
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 

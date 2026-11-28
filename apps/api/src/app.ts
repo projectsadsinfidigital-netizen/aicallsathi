@@ -18,6 +18,9 @@ import { agentRoutes } from './modules/agents.js';
 import { integrationRoutes } from './modules/integrations.js';
 import { callRoutes } from './modules/calls.js';
 import { automationRoutes } from './modules/automation.js';
+import { messagingRoutes } from './modules/messaging.js';
+import { publicApiRoutes } from './modules/public-api.js';
+import { createMessagingWebhookRouter, createUnsubscribeRouter } from './messaging/webhooks.js';
 import { Scheduler } from './automation/scheduler.js';
 import { VoiceService } from './voice/service.js';
 import { createTwilioVoiceRouter } from './voice/webhooks.js';
@@ -45,6 +48,8 @@ export const allRoutes: RouteDef[] = [
   ...integrationRoutes,
   ...callRoutes,
   ...automationRoutes,
+  ...messagingRoutes,
+  ...publicApiRoutes,
 ];
 
 export function createApp(inputDeps: AppDeps): Express {
@@ -80,7 +85,7 @@ export function createApp(inputDeps: AppDeps): Express {
     cors({
       origin: (origin, cb) => cb(null, !origin || config.corsOrigins.includes(origin)),
       methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
-      allowedHeaders: ['Authorization', 'Content-Type', 'X-Request-Id'],
+      allowedHeaders: ['Authorization', 'Content-Type', 'X-Request-Id', 'X-Api-Key'],
       exposedHeaders: ['X-Request-Id', 'RateLimit', 'RateLimit-Policy', 'Retry-After'],
       credentials: false,
       maxAge: 600,
@@ -131,6 +136,10 @@ export function createApp(inputDeps: AppDeps): Express {
   app.post(`${API_BASE_PATH}/webhooks/stripe`, globalLimiter, rawBody, webhookHandler('stripe'));
   // Twilio voice webhooks (form-encoded, signature-verified with each customer's own auth token).
   app.use(`${API_BASE_PATH}/webhooks/voice/twilio`, globalLimiter, createTwilioVoiceRouter(deps, deps.voice));
+  // Messaging + lead form webhooks (Meta, Google, Twilio SMS), verified with each customer's own secrets.
+  app.use(`${API_BASE_PATH}/webhooks`, globalLimiter, createMessagingWebhookRouter(deps));
+  // Email unsubscribe pages (token in the link; no sign-in).
+  app.use(`${API_BASE_PATH}/public/unsubscribe`, sensitiveLimiter, createUnsubscribeRouter(deps));
 
   app.use(express.json({ limit: '100kb', strict: true }));
 

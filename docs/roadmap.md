@@ -10,7 +10,7 @@ Phases are delivered and reviewed one at a time. A 12-week schedule is a plannin
 | 4 | AI Agent Studio: agents, templates, versions, knowledge base, mock conversation engine, extraction | Complete |
 | 5 | Integration manager: encrypted customer-owned credentials, adapters, mock/sandbox, connection tests | Complete |
 | 6 | Voice engine: call orchestration, Twilio + simulator calling, signed webhooks, transcripts, post-call CRM updates | Complete |
-| 7 | Campaigns, workflows, appointments: scheduling, retries, consent checks, workflow builder | **Complete — awaiting review** |
-| 8 | Messaging & lead sources: WhatsApp Cloud API, Meta & Google lead forms, SMS, email, public API | Not started |
+| 7 | Campaigns, workflows, appointments: scheduling, retries, consent checks, workflow builder | Complete |
+| 8 | Messaging & lead sources: WhatsApp Cloud API, Meta & Google lead forms, SMS, email, public API | **Complete — awaiting review** |
 | 9 | Website integration: domain verification, widget, chatbot, form builder, analytics | Not started |
 | 10 | Superadmin, developer console, support, reports, security review, load testing, monitoring, pilot | Not started |
