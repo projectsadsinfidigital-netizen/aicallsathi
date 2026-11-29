@@ -82,7 +82,7 @@ describe('migrations', () => {
     expect(byRole.owner).toEqual([...PERMISSION_KEYS].sort());
     expect(byRole.admin).toEqual([...PERMISSION_KEYS].filter((k) => k !== 'org.delete').sort());
     expect(byRole.manager).toEqual(
-      ['agents.manage', 'agents.read', 'appointments.manage', 'calendars.manage', 'calls.make', 'calls.read', 'campaigns.manage', 'integrations.read', 'leads.assign', 'leads.delete', 'leads.import_export', 'leads.read', 'leads.view_all', 'leads.write', 'members.read', 'messages.read', 'messages.send', 'org.read', 'workflows.manage'],
+      ['agents.manage', 'agents.read', 'appointments.manage', 'calendars.manage', 'calls.make', 'calls.read', 'campaigns.manage', 'integrations.read', 'leads.assign', 'leads.delete', 'leads.import_export', 'leads.read', 'leads.view_all', 'leads.write', 'members.read', 'messages.read', 'messages.send', 'org.read', 'websites.read', 'workflows.manage'],
     );
     expect(byRole.sales_agent).toEqual(['agents.read', 'appointments.manage', 'calls.make', 'calls.read', 'leads.read', 'leads.write', 'members.read', 'messages.read', 'messages.send', 'org.read']);
     expect(byRole.viewer).toEqual(['agents.read', 'calls.read', 'leads.read', 'leads.view_all', 'members.read', 'org.read']);

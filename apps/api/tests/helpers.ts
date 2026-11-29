@@ -7,6 +7,7 @@ import { API_BASE_PATH, createApp } from '../src/app.js';
 import { createSupabaseTokenVerifier } from '../src/auth/token-verifier.js';
 import type { ProviderRegistry } from '../src/billing/providers/index.js';
 import { loadConfig, type ApiConfig } from '../src/config.js';
+import type { DnsDeps } from '../src/website/verify.js';
 
 export const TEST_JWT_SECRET = 'test-only-jwt-secret-with-at-least-32-chars';
 export const TEST_SUPABASE_URL = 'http://supabase.test';
@@ -27,7 +28,9 @@ export function testConfig(overrides: Partial<ApiConfig> = {}): ApiConfig {
   return { ...base, ...overrides, rateLimit: { ...base.rateLimit, ...overrides.rateLimit } };
 }
 
-export function buildTestApp(db: Database, overrides: Partial<ApiConfig> = {}, extra: { billingProviders?: ProviderRegistry; providerFetch?: typeof fetch } = {}) {
+type TestExtra = { billingProviders?: ProviderRegistry; providerFetch?: typeof fetch; dns?: DnsDeps };
+
+export function buildTestApp(db: Database, overrides: Partial<ApiConfig> = {}, extra: TestExtra = {}) {
   const config = testConfig(overrides);
   const verifyToken = createSupabaseTokenVerifier({
     supabaseUrl: config.supabase.url,
@@ -37,7 +40,7 @@ export function buildTestApp(db: Database, overrides: Partial<ApiConfig> = {}, e
   return createApp({ config, db, verifyToken, logger: pino({ level: 'silent' }), ...extra });
 }
 
-export async function setupTestApp(overrides: Partial<ApiConfig> = {}, extra: { billingProviders?: ProviderRegistry; providerFetch?: typeof fetch } = {}) {
+export async function setupTestApp(overrides: Partial<ApiConfig> = {}, extra: TestExtra = {}) {
   const { db } = await createTestDatabase();
   const app = buildTestApp(db, overrides, extra);
   return { app, db };

@@ -56,6 +56,8 @@ export const PERMISSION_KEYS = [
   'messages.read',
   'messages.send',
   'api_keys.manage',
+  'websites.read',
+  'websites.manage',
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 

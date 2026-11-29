@@ -20,6 +20,8 @@ import { callRoutes } from './modules/calls.js';
 import { automationRoutes } from './modules/automation.js';
 import { messagingRoutes } from './modules/messaging.js';
 import { publicApiRoutes } from './modules/public-api.js';
+import { websiteRoutes } from './modules/websites.js';
+import { createWidgetRouter } from './website/public.js';
 import { createMessagingWebhookRouter, createUnsubscribeRouter } from './messaging/webhooks.js';
 import { Scheduler } from './automation/scheduler.js';
 import { VoiceService } from './voice/service.js';
@@ -50,6 +52,7 @@ export const allRoutes: RouteDef[] = [
   ...automationRoutes,
   ...messagingRoutes,
   ...publicApiRoutes,
+  ...websiteRoutes,
 ];
 
 export function createApp(inputDeps: AppDeps): Express {
@@ -80,18 +83,6 @@ export function createApp(inputDeps: AppDeps): Express {
       autoLogging: { ignore: (req) => req.url?.startsWith(`${API_BASE_PATH}/health`) ?? false },
     }),
   );
-  app.use(helmet());
-  app.use(
-    cors({
-      origin: (origin, cb) => cb(null, !origin || config.corsOrigins.includes(origin)),
-      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
-      allowedHeaders: ['Authorization', 'Content-Type', 'X-Request-Id', 'X-Api-Key'],
-      exposedHeaders: ['X-Request-Id', 'RateLimit', 'RateLimit-Policy', 'Retry-After'],
-      credentials: false,
-      maxAge: 600,
-    }),
-  );
-
   const limitHandler = (_req: express.Request, _res: express.Response, next: express.NextFunction) =>
     next(new HttpError(429, 'RATE_LIMITED', messageFor('RATE_LIMITED')));
   // In-memory store: fine for a single API instance. Use a Redis store when scaling out.
@@ -110,6 +101,22 @@ export function createApp(inputDeps: AppDeps): Express {
     identifier: 'sensitive',
     handler: limitHandler,
   });
+
+  // Website widget: called from customers' websites, so it sets its own per-site
+  // CORS (verified domain only) and is mounted before helmet and the dashboard CORS.
+  app.use(`${API_BASE_PATH}/widget`, createWidgetRouter(deps, { read: globalLimiter, write: sensitiveLimiter }));
+
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: (origin, cb) => cb(null, !origin || config.corsOrigins.includes(origin)),
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+      allowedHeaders: ['Authorization', 'Content-Type', 'X-Request-Id', 'X-Api-Key'],
+      exposedHeaders: ['X-Request-Id', 'RateLimit', 'RateLimit-Policy', 'Retry-After'],
+      credentials: false,
+      maxAge: 600,
+    }),
+  );
 
   // Payment provider webhooks need the exact raw bytes for signature checks, so
   // they are registered BEFORE the JSON body parser. No user auth: the HMAC

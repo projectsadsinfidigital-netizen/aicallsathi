@@ -12,5 +12,5 @@ Phases are delivered and reviewed one at a time. A 12-week schedule is a plannin
 | 6 | Voice engine: call orchestration, Twilio + simulator calling, signed webhooks, transcripts, post-call CRM updates | Complete |
 | 7 | Campaigns, workflows, appointments: scheduling, retries, consent checks, workflow builder | Complete |
 | 8 | Messaging & lead sources: WhatsApp Cloud API, Meta & Google lead forms, SMS, email, public API | **Complete — awaiting review** |
-| 9 | Website integration: domain verification, widget, chatbot, form builder, analytics | Not started |
+| 9 | Website integration: domain verification, widget, chatbot, form builder, analytics | **Complete — awaiting review** |
 | 10 | Superadmin, developer console, support, reports, security review, load testing, monitoring, pilot | Not started |

@@ -5,6 +5,7 @@ import type { TokenVerifier } from './auth/token-verifier.js';
 import type { ProviderRegistry } from './billing/providers/index.js';
 import type { BillingService } from './billing/service.js';
 import type { VoiceService } from './voice/service.js';
+import type { DnsDeps } from './website/verify.js';
 import type { ApiConfig } from './config.js';
 
 export interface AppDeps {
@@ -20,6 +21,8 @@ export interface AppDeps {
   providerFetch?: typeof fetch;
   /** Created by createApp. */
   voice?: VoiceService;
+  /** DNS used for website domain verification (stubbed in tests). Defaults to the system resolver. */
+  dns?: DnsDeps;
 }
 
 /** Billing state attached by the billing gate middleware (see RouteDef.billing). */

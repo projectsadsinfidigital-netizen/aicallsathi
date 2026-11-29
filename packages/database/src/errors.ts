@@ -50,7 +50,9 @@ export function mapDatabaseError(error: unknown): MappedDbError | null {
               ? 'INVITATION_PENDING'
               : e.constraint === 'contacts_org_email_uidx' || e.constraint === 'contacts_org_phone_uidx'
                 ? 'DUPLICATE_CONTACT'
-                : 'ALREADY_EXISTS',
+                : e.constraint === 'websites_org_domain_uidx'
+                  ? 'WEBSITE_DOMAIN_TAKEN'
+                  : 'ALREADY_EXISTS',
       };
     case '23503': // foreign_key_violation
       return { status: 422, code: 'INVALID_REFERENCE' };

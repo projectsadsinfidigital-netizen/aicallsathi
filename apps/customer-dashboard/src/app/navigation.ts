@@ -46,7 +46,7 @@ export const NAV_ITEMS: NavItem[] = [
   { slug: 'messages', label: 'Messages', icon: MessageSquare, status: 'available', phase: 8, description: 'WhatsApp Cloud API, SMS and email messaging with templates and opt-outs.' },
   { slug: 'workflows', label: 'Workflows', icon: Workflow, status: 'available', phase: 7, description: 'Trigger → condition → action automations with versioning and execution logs.' },
   { slug: 'appointments', label: 'Appointments', icon: CalendarDays, status: 'available', phase: 7, description: 'Calendars, availability, booking, rescheduling and reminders.' },
-  { slug: 'website', label: 'Website Integration', icon: Globe, status: 'planned', phase: 9, description: 'Connect existing websites with a universal widget: chatbot, forms, callbacks and analytics.' },
+  { slug: 'website', label: 'Website Integration', icon: Globe, status: 'available', phase: 9, description: 'Connect existing websites with a universal widget: chatbot, forms and analytics.' },
   { slug: 'integrations', label: 'Integrations', icon: Plug, status: 'available', phase: 5, description: 'Connect your own Sarvam, Exotel, Twilio, Plivo, WhatsApp, Meta and Google accounts.' },
   { slug: 'reports', label: 'Reports', icon: BarChart3, status: 'planned', phase: 10, description: 'Campaign, agent, call and lead-source reporting.' },
   { slug: 'team', label: 'Team', icon: Building2, status: 'available', phase: 1, description: 'Members, roles and invitations.' },

@@ -1,6 +1,6 @@
 # Phase 8 report — Messaging, lead sources, public API
 
-Status: complete, awaiting review. Migration `20261128000300_messaging_lead_sources.sql` is **not yet applied to the cloud database**. It depends on the Phase 7 migration, which must be applied first.
+Status: complete, awaiting review. Migrations `20261128000200` (Phase 7) and `20261128000300` (Phase 8) were applied to the cloud database on 2026-11-29.
 
 ## What was built
 
@@ -122,4 +122,4 @@ The new API tests cover:
 - VoxLead does not guarantee legal compliance.
 
 ## Next step
-Apply the Phase 7 and Phase 8 migrations to the cloud database (needs your approval), then Phase 9.
+Phase 9 (awaiting approval).
