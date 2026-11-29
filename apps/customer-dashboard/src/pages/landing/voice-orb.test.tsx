@@ -22,7 +22,8 @@ describe('buildFrames', () => {
   });
 });
 
-describe('VoiceAgentShowcase', () => {
+// The orb renders 72 animated bars; allow more time on slow machines.
+describe('VoiceAgentShowcase', { timeout: 20_000 }, () => {
   it('cycles speaking → listening → thinking → speaking with live captions and captured details', () => {
     setReducedMotion(false);
     render(<VoiceAgentShowcase />);

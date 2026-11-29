@@ -23,6 +23,7 @@ import { WebsitesPage } from '@/pages/websites/WebsitesPage';
 import { ReportsPage } from '@/pages/reports/ReportsPage';
 import { SupportPage } from '@/pages/support/SupportPage';
 import {
+  AdminDemoCallsPage,
   AdminOrganizationDetailPage,
   AdminOrganizationsPage,
   AdminOverviewPage,
@@ -167,6 +168,7 @@ export const routes: RouteObject[] = [
               { path: 'support', element: <AdminSupportPage /> },
               { path: 'subscriptions', element: <AdminSubscriptionsPage /> },
               { path: 'plans', element: <AdminPlansPage /> },
+              { path: 'demo-calls', element: <AdminDemoCallsPage /> },
               { path: '*', element: <NotFoundPage /> },
             ],
           },

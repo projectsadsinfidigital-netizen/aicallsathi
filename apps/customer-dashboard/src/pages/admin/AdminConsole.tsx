@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  DEMO_LANGUAGE_INFO,
   SUPPORT_PRIORITIES,
   SUPPORT_STATUSES,
+  type AdminDemoCallDTO,
   type AdminOrganizationDetailDTO,
   type AdminOrganizationDTO,
   type AdminUserDTO,
@@ -10,7 +12,7 @@ import {
   type SupportTicketDetailDTO,
   type SupportTicketDTO,
 } from '@voxlead/shared-types';
-import { ArrowLeft, Building2, CreditCard, LayoutDashboard, LifeBuoy, ShieldAlert, Tags, Users } from 'lucide-react';
+import { ArrowLeft, Building2, CreditCard, LayoutDashboard, LifeBuoy, PhoneCall, ShieldAlert, Tags, Users } from 'lucide-react';
 import * as React from 'react';
 import { Link, NavLink, Outlet, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -32,6 +34,7 @@ const NAV = [
   { to: '/admin/organizations', label: 'Organizations', icon: Building2 },
   { to: '/admin/users', label: 'Users', icon: Users },
   { to: '/admin/support', label: 'Support inbox', icon: LifeBuoy },
+  { to: '/admin/demo-calls', label: 'Demo calls', icon: PhoneCall },
   { to: '/admin/plans', label: 'Plans & pricing', icon: Tags },
   { to: '/admin/subscriptions', label: 'Subscriptions', icon: CreditCard },
 ];
@@ -418,6 +421,62 @@ export function AdminSupportPage() {
             ))}
           </ul>
           <div>{current && <StaffTicket key={current} id={current} />}</div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ demo calls (VoxLead prospects)
+const DEMO_STATUS_VARIANT: Record<string, 'success' | 'destructive' | 'secondary' | 'outline' | 'warning'> = {
+  completed: 'success',
+  simulated: 'success',
+  failed: 'destructive',
+  otp_sent: 'outline',
+  verified: 'secondary',
+  calling: 'warning',
+  in_progress: 'warning',
+};
+
+export function AdminDemoCallsPage() {
+  const list = useQuery({ queryKey: key('demo-calls'), queryFn: ({ signal }) => api.get<AdminDemoCallDTO[]>('/admin/demo-calls', signal), refetchInterval: 30_000 });
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Demo calls" description="Visitors who asked for a demo call on the landing page — your own prospects. Follow up with the ones who completed a call." />
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={() => list.refetch()} />
+      ) : !list.data ? (
+        <Skeleton className="h-40 w-full" />
+      ) : list.data.length === 0 ? (
+        <EmptyState icon={PhoneCall} title="No demo requests yet" description="Requests from the landing page appear here." />
+      ) : (
+        <Card>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Requested</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Phone</TableHead>
+                <TableHead>Language</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.data.map((d) => (
+                <TableRow key={d.id}>
+                  <TableCell className="whitespace-nowrap">{formatDateTime(d.createdAt)}</TableCell>
+                  <TableCell>{d.name ?? '—'}</TableCell>
+                  <TableCell className="font-mono text-xs"><a className="text-primary hover:underline" href={`tel:${d.phone}`}>{d.phone}</a></TableCell>
+                  <TableCell>{DEMO_LANGUAGE_INFO[d.language].label}</TableCell>
+                  <TableCell>
+                    <Badge variant={DEMO_STATUS_VARIANT[d.status] ?? 'outline'}>{d.status.replace('_', ' ')}</Badge>
+                    {d.mode === 'simulated' && <Badge variant="outline" className="ml-1">preview</Badge>}
+                    {d.error && <span className="block text-xs text-destructive">{d.error}</span>}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </Card>
       )}
     </div>

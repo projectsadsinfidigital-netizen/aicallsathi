@@ -11,3 +11,4 @@ export * from './automation.js';
 export * from './messaging.js';
 export * from './website.js';
 export * from './platform.js';
+export * from './demo-call.js';

@@ -1,8 +1,9 @@
-import { Bot, CalendarCheck, Pause, PhoneCall, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { Bot, CalendarCheck, Pause, PhoneCall, Play, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
+import { speak, speechSupported } from './voice';
 
 /**
  * Landing-page "trailer": a scripted, simulated AI call that plays turn by turn
@@ -122,11 +123,28 @@ export function AiTrailer() {
     return () => io.disconnect();
   }, []);
 
+  // With sound on, each line is spoken and the call moves on when it finishes.
+  const [sound, setSound] = React.useState(false);
+  const canSpeak = React.useMemo(speechSupported, []);
   React.useEffect(() => {
     if (!playing || !visible || done) return;
+    if (sound && step > 0) {
+      const line = TRAILER_SCRIPT[step - 1]!;
+      let gap: ReturnType<typeof setTimeout> | undefined;
+      const cancel = speak(line.text, line.who, () => {
+        gap = setTimeout(() => setStep((s) => s + 1), 350);
+      });
+      return () => (cancel(), clearTimeout(gap));
+    }
     const t = setTimeout(() => setStep((s) => s + 1), step === 0 ? 600 : STEP_MS);
     return () => clearTimeout(t);
-  }, [playing, visible, step, done]);
+  }, [playing, visible, step, done, sound]);
+  const toggleSound = () => {
+    if (sound) return setSound(false);
+    setSound(true);
+    setPlaying(true);
+    if (done) (setStep(0), setSeconds(0));
+  };
 
   React.useEffect(() => {
     const el = listRef.current;
@@ -169,6 +187,11 @@ export function AiTrailer() {
               <Badge variant={done ? 'success' : 'secondary'}>{done ? 'Completed' : step === 0 ? 'Dialing…' : 'In progress'}</Badge>
             </div>
             <div className="flex gap-1">
+              {canSpeak && (
+                <Button size="sm" variant={sound ? 'default' : 'outline'} aria-pressed={sound} onClick={toggleSound}>
+                  {sound ? <><Volume2 aria-hidden /> Sound on</> : <><VolumeX aria-hidden /> Play with sound</>}
+                </Button>
+              )}
               {done ? (
                 <Button size="sm" variant="outline" onClick={() => (setStep(0), setSeconds(0), setPlaying(true))}>
                   <RotateCcw aria-hidden /> Replay

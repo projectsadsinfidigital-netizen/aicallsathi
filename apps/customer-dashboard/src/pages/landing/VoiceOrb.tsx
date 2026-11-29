@@ -1,7 +1,8 @@
-import { AudioLines, Mic, Sparkles } from 'lucide-react';
+import { AudioLines, Mic, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { TRAILER_SCRIPT } from './AiTrailer';
+import { speak, speechSupported } from './voice';
 
 /**
  * Hero visual: an AI voice agent "orb" with a radial audio spectrum.
@@ -47,7 +48,7 @@ export function Orb({ state, className }: { state: OrbState; className?: string 
   const speaking = state === 'speaking';
   const listening = state === 'listening';
   return (
-    <div className={cn('relative aspect-square w-full max-w-[340px]', className)} aria-hidden>
+    <div className={cn('relative aspect-square w-full max-w-85', className)} aria-hidden>
       {/* Ripples while speaking */}
       {speaking &&
         [0, 0.8, 1.6].map((d) => (
@@ -60,7 +61,7 @@ export function Orb({ state, className }: { state: OrbState; className?: string 
           <div key={i} className="absolute inset-0" style={{ transform: `rotate(${b.angle}deg)` }}>
             <span
               className={cn(
-                'absolute left-1/2 top-[7%] h-[11%] w-[3px] -translate-x-1/2 origin-bottom rounded-full transition-colors duration-500',
+                'absolute left-1/2 top-[7%] h-[11%] w-0.75 -translate-x-1/2 origin-bottom rounded-full transition-colors duration-500',
                 speaking ? 'animate-voice-bar bg-linear-to-t from-violet-500 to-cyan-400' : listening ? 'animate-voice-soft bg-linear-to-t from-emerald-500 to-teal-300' : 'bg-violet-400/40',
               )}
               style={speaking || listening ? { animationDelay: `${b.delay}ms`, animationDuration: `${b.duration}ms`, height: `${11 * b.height}%` } : { transform: 'scaleY(0.18)' }}
@@ -109,13 +110,30 @@ export function VoiceAgentShowcase() {
     return () => io.disconnect();
   }, []);
 
+  // Sound (click only): speaking and listening frames last as long as the spoken line.
+  const [sound, setSound] = React.useState(false);
+  const canSpeak = React.useMemo(speechSupported, []);
+  const running = (!reduced || sound) && visible;
   React.useEffect(() => {
-    if (reduced || !visible) return;
+    if (!running) return;
     const f = FRAMES[i]!;
     const atEnd = i === FRAMES.length - 1;
-    const t = setTimeout(() => setI(atEnd ? 0 : i + 1), ORB_TIMING[f.state] + (atEnd ? ORB_TIMING.pause : 0));
+    const next = () => setI(atEnd ? 0 : i + 1);
+    if (sound && f.state !== 'thinking') {
+      const line = TRAILER_SCRIPT[f.line]!;
+      let gap: ReturnType<typeof setTimeout> | undefined;
+      const cancel = speak(line.text, line.who, () => {
+        gap = setTimeout(next, atEnd ? ORB_TIMING.pause : 300);
+      });
+      return () => (cancel(), clearTimeout(gap));
+    }
+    const t = setTimeout(next, ORB_TIMING[f.state] + (atEnd ? ORB_TIMING.pause : 0));
     return () => clearTimeout(t);
-  }, [i, visible, reduced]);
+  }, [i, running, sound]);
+  const toggleSound = () => {
+    if (!sound) setI(0);
+    setSound(!sound);
+  };
 
   const frame = FRAMES[i]!;
   const turn = TRAILER_SCRIPT[frame.line]!;
@@ -138,11 +156,25 @@ export function VoiceAgentShowcase() {
         </span>
       </div>
 
-      <div className="mx-auto my-4 flex justify-center">
+      <div className="relative mx-auto my-4 flex justify-center">
         <Orb state={frame.state} />
+        {canSpeak && (
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={sound}
+            className={cn(
+              'absolute bottom-1 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium shadow-lg backdrop-blur transition-colors',
+              sound ? 'border-violet-500/40 bg-violet-600 text-white' : 'bg-background/80 hover:bg-background',
+            )}
+          >
+            {sound ? <Volume2 className="size-3.5" aria-hidden /> : <VolumeX className="size-3.5" aria-hidden />}
+            {sound ? 'Sound on' : 'Hear the agent'}
+          </button>
+        )}
       </div>
 
-      <figure className="min-h-[5.5rem] rounded-2xl border bg-background/60 p-4">
+      <figure className="min-h-22 rounded-2xl border bg-background/60 p-4">
         <figcaption className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {frame.state === 'thinking' ? 'AI agent' : turn.who === 'agent' ? 'AI agent' : 'Priya (lead)'}
         </figcaption>

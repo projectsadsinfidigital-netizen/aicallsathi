@@ -29,7 +29,10 @@ import { api } from '@/lib/api';
 import { ThemeToggle } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { AiTrailer } from './landing/AiTrailer';
+import { DemoCallSection } from './landing/DemoCall';
+import { BENEFITS, GrowthCalculator } from './landing/GrowthCalculator';
 import { VoiceAgentShowcase } from './landing/VoiceOrb';
+import { WorkflowStory } from './landing/WorkflowStory';
 import { RootRedirect } from './RootRedirect';
 
 const FEATURES: Array<{ icon: LucideIcon; title: string; body: string }> = [
@@ -66,7 +69,7 @@ const INDUSTRIES = ['Real estate', 'Education', 'Healthcare', 'Insurance', 'Auto
 
 type Catalog = { plans: PlanDTO[]; features: PlanFeatureDTO[] };
 
-const gradientText = 'bg-linear-to-r from-indigo-600 via-violet-600 to-cyan-500 bg-[length:200%_auto] bg-clip-text text-transparent animate-gradient-x dark:from-indigo-300 dark:via-violet-300 dark:to-cyan-300';
+const gradientText = 'bg-linear-to-r from-indigo-600 via-violet-600 to-cyan-500 bg-size-[200%_auto] bg-clip-text text-transparent animate-gradient-x dark:from-indigo-300 dark:via-violet-300 dark:to-cyan-300';
 const brandButton = 'border-0 bg-linear-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-violet-600/25 transition-all hover:from-indigo-500 hover:to-violet-500 hover:shadow-violet-600/40';
 
 /** `/`: the dashboard for signed-in users, the landing page for everyone else. */
@@ -217,7 +220,7 @@ export function LandingPage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
           <Logo />
           <nav className="hidden flex-1 gap-6 text-sm text-muted-foreground md:flex" aria-label="Main">
-            {[['#demo', 'Demo'], ['#features', 'Features'], ['#how', 'How it works'], ['#pricing', 'Pricing'], ['#faq', 'FAQ']].map(([href, label]) => (
+            {[['#demo-call', 'Free demo call'], ['#demo', 'Demo'], ['#workflow', 'Workflow'], ['#growth', 'Growth'], ['#features', 'Features'], ['#pricing', 'Pricing'], ['#faq', 'FAQ']].map(([href, label]) => (
               <a key={href} href={href} className="transition-colors hover:text-foreground">{label}</a>
             ))}
           </nav>
@@ -252,7 +255,9 @@ export function LandingPage() {
                   {signedIn ? <Link to="/">Open dashboard <ArrowRight aria-hidden /></Link> : <Link to="/register">Start free trial <ArrowRight aria-hidden /></Link>}
                 </Button>
                 <Button size="lg" variant="outline" asChild className="bg-card/60 backdrop-blur">
-                  <a href="#demo">Watch the demo</a>
+                  <a href="#demo-call">
+                    <PhoneCall aria-hidden /> Get a free demo call
+                  </a>
                 </Button>
               </div>
               <ul className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground lg:justify-start">
@@ -288,7 +293,47 @@ export function LandingPage() {
           </div>
         </section>
 
+        {/* Free demo call */}
+        <section id="demo-call" className="scroll-mt-20 py-24" aria-labelledby="demo-call-title">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.4fr] lg:items-center">
+            <div>
+              <Eyebrow>Try it yourself</Eyebrow>
+              <h2 id="demo-call-title" className="mt-4 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+                Get a <span className={gradientText}>free AI demo call</span> in your language
+              </h2>
+              <p className="mt-3 text-pretty text-muted-foreground">
+                Pick from 10 Indian languages — English, हिन्दी, Hinglish, मराठी, ગુજરાતી, বাংলা, தமிழ், తెలుగు, ಕನ್ನಡ, മലയാളം — enter your mobile number and hear how VoxLead’s AI agent qualifies a lead and books a visit.
+              </p>
+              <ul className="mt-6 space-y-2 text-sm">
+                {['Indian voices, natural accent', 'One-time code first — only you can request a call to your number', 'One short call, no spam, no sales pressure'].map((t) => (
+                  <li key={t} className="flex items-start gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-violet-500" aria-hidden />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <DemoCallSection />
+          </div>
+        </section>
+
         <AiTrailer />
+
+        {/* Workflow story */}
+        <section id="workflow" className="scroll-mt-20 py-24" aria-labelledby="workflow-title">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="mx-auto max-w-2xl text-center">
+              <Eyebrow>Automation</Eyebrow>
+              <h2 id="workflow-title" className="mt-4 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+                From form to booked visit — <span className={gradientText}>without lifting a finger</span>
+              </h2>
+              <p className="mt-3 text-pretty text-muted-foreground">One workflow, running on its own. Hover any step to see what happens.</p>
+            </div>
+            <div className="mt-14">
+              <WorkflowStory />
+            </div>
+          </div>
+        </section>
 
         {/* Features */}
         <section id="features" className="scroll-mt-20 py-24">
@@ -323,6 +368,37 @@ export function LandingPage() {
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        {/* Growth */}
+        <section id="growth" className="scroll-mt-20 pb-24" aria-labelledby="growth-title">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="mx-auto max-w-2xl text-center">
+              <Eyebrow>Business impact</Eyebrow>
+              <h2 id="growth-title" className="mt-4 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+                Grow faster. <span className={gradientText}>Spend less on follow-up.</span>
+              </h2>
+              <p className="mt-3 text-pretty text-muted-foreground">Leads go cold fast. VoxLead reaches them first, qualifies them, and hands your team the ones ready to buy.</p>
+            </div>
+            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {BENEFITS.map((b) => (
+                <div key={b.title} className="flex gap-4 rounded-2xl border bg-card/60 p-5 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-500/40 hover:shadow-xl hover:shadow-violet-500/10">
+                  <IconTile icon={b.icon} />
+                  <div>
+                    <h3 className="font-semibold">{b.title}</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">{b.body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-16">
+              <h3 className="text-center text-xl font-semibold">Estimate your growth</h3>
+              <p className="mt-1 text-center text-sm text-muted-foreground">Move the sliders to match your business.</p>
+              <div className="mt-8">
+                <GrowthCalculator />
+              </div>
+            </div>
           </div>
         </section>
 
@@ -373,7 +449,7 @@ export function LandingPage() {
 
         {/* Final CTA */}
         <section className="px-4 pb-24 sm:px-6">
-          <div className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl bg-linear-to-r from-indigo-600 via-violet-600 to-indigo-600 bg-[length:200%_auto] px-6 py-16 text-center text-white shadow-2xl shadow-violet-600/20 animate-gradient-x">
+          <div className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl bg-linear-to-r from-indigo-600 via-violet-600 to-indigo-600 bg-size-[200%_auto] px-6 py-16 text-center text-white shadow-2xl shadow-violet-600/20 animate-gradient-x">
             <div className="landing-grid absolute inset-0 opacity-40" aria-hidden />
             <h2 className="relative text-balance text-3xl font-semibold tracking-tight sm:text-4xl">Ready to let AI handle your first calls?</h2>
             <p className="relative mx-auto mt-3 max-w-xl text-white/80">Set up an agent in minutes and test it in simulation mode — no provider account needed to explore.</p>

@@ -42,6 +42,7 @@ const STATUS_MAP: Record<string, CallStatus> = {
 export const mapTwilioStatus = (s: string | undefined): CallStatus | undefined => (s ? STATUS_MAP[s] : undefined);
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+export const xmlEscape = esc;
 
 export interface TwimlOptions {
   gatherUrl: string;

@@ -71,7 +71,33 @@ const envSchema = z.object({
    */
   PUBLIC_API_URL: z.url({ protocol: /^https$/ }).optional().or(z.literal('').transform(() => undefined)),
   MAX_ACTIVE_CALLS_PER_ORG: z.coerce.number().int().min(1).max(100).default(5),
+
+  /**
+   * Landing-page "Get a demo call". simulated (default) = OTP code shown on screen and
+   * an in-browser call; live = real SMS OTP (Twilio Verify) and a real call, placed
+   * from VoxLead's OWN Twilio account below (never a customer's or a personal account).
+   */
+  DEMO_CALL_MODE: z.enum(['simulated', 'live']).default('simulated'),
+  DEMO_TWILIO_ACCOUNT_SID: z.string().regex(/^AC[0-9a-fA-F]{32}$/).optional().or(z.literal('').transform(() => undefined)),
+  DEMO_TWILIO_AUTH_TOKEN: optionalSecret,
+  DEMO_TWILIO_FROM_NUMBER: z.string().regex(/^\+[1-9]\d{7,14}$/).optional().or(z.literal('').transform(() => undefined)),
+  DEMO_TWILIO_VERIFY_SERVICE_SID: z.string().regex(/^VA[0-9a-fA-F]{32}$/).optional().or(z.literal('').transform(() => undefined)),
 });
+
+export interface DemoCallConfig {
+  mode: 'simulated' | 'live';
+  twilio?: { accountSid: string; authToken: string; fromNumber: string; verifyServiceSid: string };
+}
+
+function resolveDemoCall(e: z.infer<typeof envSchema>): DemoCallConfig {
+  if (e.DEMO_CALL_MODE === 'simulated') return { mode: 'simulated' };
+  const missing = (['DEMO_TWILIO_ACCOUNT_SID', 'DEMO_TWILIO_AUTH_TOKEN', 'DEMO_TWILIO_FROM_NUMBER', 'DEMO_TWILIO_VERIFY_SERVICE_SID', 'PUBLIC_API_URL'] as const).filter((k) => !e[k]);
+  if (missing.length) throw new Error(`DEMO_CALL_MODE=live needs: ${missing.join(', ')}. See .env.example.`);
+  return {
+    mode: 'live',
+    twilio: { accountSid: e.DEMO_TWILIO_ACCOUNT_SID!, authToken: e.DEMO_TWILIO_AUTH_TOKEN!, fromNumber: e.DEMO_TWILIO_FROM_NUMBER!, verifyServiceSid: e.DEMO_TWILIO_VERIFY_SERVICE_SID! },
+  };
+}
 
 function resolveKeyring(e: z.infer<typeof envSchema>): Keyring | undefined {
   if (!e.CREDENTIALS_ENCRYPTION_KEY) return undefined;
@@ -132,6 +158,7 @@ export interface ApiConfig {
   /** Undefined when CREDENTIALS_ENCRYPTION_KEY is not set (only mock integrations can be connected). */
   credentialsKeyring?: Keyring;
   voice: { publicApiUrl?: string; maxActiveCallsPerOrg: number };
+  demoCall: DemoCallConfig;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
@@ -171,5 +198,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     billing: resolveBillingConfig(e),
     credentialsKeyring: resolveKeyring(e),
     voice: { publicApiUrl: e.PUBLIC_API_URL?.replace(/\/+$/, ''), maxActiveCallsPerOrg: e.MAX_ACTIVE_CALLS_PER_ORG },
+    demoCall: resolveDemoCall(e),
   };
 }
