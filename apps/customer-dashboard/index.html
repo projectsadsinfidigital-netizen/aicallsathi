@@ -6,6 +6,13 @@
     <meta name="description" content="VoxLead — AI voice calling, lead generation and CRM" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>VoxLead</title>
+    <script>
+      // Apply the saved theme before first paint (avoids a light flash in dark mode).
+      try {
+        var t = localStorage.getItem('voxlead-theme');
+        if (t === 'dark' || ((!t || t === 'system') && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

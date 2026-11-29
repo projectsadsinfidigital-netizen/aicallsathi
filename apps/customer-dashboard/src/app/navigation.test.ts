@@ -18,9 +18,9 @@ describe('navigation', () => {
     expect(new Set(NAV_ITEMS.map((n) => n.slug)).size).toBe(NAV_ITEMS.length);
   });
 
-  it('marks only delivered (Phase 1–9) features as available', () => {
+  it('marks every delivered feature as available', () => {
     const available = NAV_ITEMS.filter((n) => n.status === 'available').map((n) => n.slug);
-    expect(available).toEqual(['overview', 'leads', 'contacts', 'pipeline', 'agents', 'campaigns', 'calls', 'conversations', 'messages', 'workflows', 'appointments', 'website', 'integrations', 'team', 'subscription', 'invoices', 'settings']);
+    expect(available).toEqual(['overview', 'leads', 'contacts', 'pipeline', 'agents', 'campaigns', 'calls', 'conversations', 'messages', 'workflows', 'appointments', 'website', 'integrations', 'reports', 'team', 'subscription', 'invoices', 'settings', 'support']);
     for (const item of NAV_ITEMS.filter((n) => n.status === 'planned')) {
       expect(item.phase).toBeGreaterThanOrEqual(10);
       expect(item.description.length).toBeGreaterThan(10);

@@ -33,6 +33,27 @@ function rateLimit(keyId: string, max: number, windowMs: number) {
   else if (++w.count > max) throw fail(429, 'RATE_LIMITED');
 }
 
+/**
+ * Records the request in the developer console log once the response is sent
+ * (method, path, status, duration — no bodies, no IP). Failures never affect the response.
+ */
+function logRequest(ctx: Ctx, orgId: string, keyId: string) {
+  const started = Date.now();
+  ctx.res.on('finish', () => {
+    withServiceContext(ctx.deps.db, { requestId: ctx.req.requestId }, (tx) =>
+      tx.query(`insert into public.api_request_logs (organization_id, api_key_id, request_id, method, path, status, duration_ms) values ($1, $2, $3, $4, $5, $6, $7)`, [
+        orgId,
+        keyId,
+        ctx.req.requestId?.slice(0, 100) ?? null,
+        ctx.req.method,
+        ctx.req.originalUrl.split('?')[0]!.slice(0, 300),
+        ctx.res.statusCode,
+        Date.now() - started,
+      ]),
+    ).catch((e) => ctx.deps.logger.warn({ err: e }, 'api request log failed'));
+  });
+}
+
 /** Authenticates the API key and returns its organization. */
 async function apiKey(ctx: Ctx, scope: ApiKeyScope): Promise<{ orgId: string; keyId: string }> {
   const header = ctx.req.get('authorization') ?? '';
@@ -51,6 +72,7 @@ async function apiKey(ctx: Ctx, scope: ApiKeyScope): Promise<{ orgId: string; ke
     return k;
   });
   if (!key) throw fail(401, 'INVALID_API_KEY');
+  logRequest(ctx, key.organization_id, key.id);
   if (key.org_status !== 'active') throw fail(403, 'ORGANIZATION_NOT_ACTIVE');
   if (!key.ent?.hasAccess || !key.ent?.features?.api_access) throw fail(403, 'FEATURE_NOT_IN_PLAN');
   if (!(key.scopes as string[]).includes(scope)) throw fail(403, 'API_KEY_SCOPE_MISSING', { required: scope });

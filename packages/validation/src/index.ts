@@ -10,3 +10,4 @@ export * from './calls.js';
 export * from './automation.js';
 export * from './messaging.js';
 export * from './website.js';
+export * from './platform.js';

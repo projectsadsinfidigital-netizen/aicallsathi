@@ -21,6 +21,10 @@ import { automationRoutes } from './modules/automation.js';
 import { messagingRoutes } from './modules/messaging.js';
 import { publicApiRoutes } from './modules/public-api.js';
 import { websiteRoutes } from './modules/websites.js';
+import { reportRoutes } from './modules/reports.js';
+import { supportRoutes } from './modules/support.js';
+import { adminRoutes } from './modules/admin.js';
+import { developerRoutes } from './modules/developer.js';
 import { createWidgetRouter } from './website/public.js';
 import { createMessagingWebhookRouter, createUnsubscribeRouter } from './messaging/webhooks.js';
 import { Scheduler } from './automation/scheduler.js';
@@ -53,6 +57,10 @@ export const allRoutes: RouteDef[] = [
   ...messagingRoutes,
   ...publicApiRoutes,
   ...websiteRoutes,
+  ...reportRoutes,
+  ...supportRoutes,
+  ...adminRoutes,
+  ...developerRoutes,
 ];
 
 export function createApp(inputDeps: AppDeps): Express {

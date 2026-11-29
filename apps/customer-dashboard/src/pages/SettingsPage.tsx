@@ -23,13 +23,14 @@ import { supabase } from '@/lib/supabase';
 import { cn, formatDateTime } from '@/lib/utils';
 import { countryCodeSchema, organizationNameSchema, timezoneSchema } from '@voxlead/validation';
 import { ApiKeysTab } from './settings/ApiKeysTab';
+import { DeveloperPanel } from './settings/DeveloperPanel';
 
 const TABS = [
   { key: 'organization', label: 'Organization' },
   { key: 'profile', label: 'Profile' },
   { key: 'security', label: 'Security' },
   { key: 'audit', label: 'Audit log' },
-  { key: 'api', label: 'API keys' },
+  { key: 'api', label: 'Developer' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
 
@@ -405,7 +406,12 @@ export function SettingsPage() {
       {tab === 'profile' && <ProfileTab profile={data.profile} />}
       {tab === 'security' && <SecurityTab />}
       {tab === 'audit' && canAudit && <AuditTab orgId={orgId} />}
-      {tab === 'api' && canKeys && <ApiKeysTab orgId={orgId} />}
+      {tab === 'api' && canKeys && (
+        <div className="space-y-4">
+          <ApiKeysTab orgId={orgId} />
+          <DeveloperPanel orgId={orgId} />
+        </div>
+      )}
     </>
   );
 }

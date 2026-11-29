@@ -2,6 +2,7 @@ import { billingRegionFor, type BillingStateDTO, type PlanCatalogDTO } from '@vo
 import { changePlanSchema, checkoutSchema, mockOutcomeSchema, startTrialSchema } from '@voxlead/validation';
 import type { BillingActor, BillingService } from '../billing/service.js';
 import { fetchGoverningSubscription, fetchInvoices, fetchPayments, fetchPlanCatalog, fetchSubscriptionEvents } from '../billing/queries.js';
+import { withServiceContext } from '@voxlead/database';
 import { HttpError } from '../http/errors.js';
 import { defineRoute, type HandlerContext } from '../http/route.js';
 
@@ -23,6 +24,19 @@ function actor(ctx: HandlerContext<unknown, unknown>): BillingActor {
 const BASE = '/organizations/:orgId/billing';
 
 export const billingRoutes = [
+  // --- Public: pricing page (active, public plans only; no sign-in) -------------
+  defineRoute({
+    method: 'get',
+    path: '/public/plans',
+    summary: 'Public pricing: active public plans with their active prices and entitlements',
+    tag: 'Billing',
+    auth: false,
+    responses: { 200: '{ plans: PlanDTO[], features: PlanFeatureDTO[] }' },
+    handler: async (ctx) => {
+      ctx.res.setHeader('Cache-Control', 'public, max-age=300');
+      return { data: await withServiceContext(ctx.deps.db, { requestId: ctx.req.requestId }, (tx) => fetchPlanCatalog(tx)) };
+    },
+  }),
   // --- Read: every member -----------------------------------------------------
   defineRoute({
     method: 'get',

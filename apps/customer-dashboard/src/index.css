@@ -68,3 +68,105 @@
     @apply bg-background text-foreground antialiased;
   }
 }
+
+/* Landing page voice-call animation */
+@theme {
+  --animate-voice-bar: voice-bar 0.9s ease-in-out infinite;
+}
+@keyframes voice-bar {
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-voice-bar { animation: none; }
+}
+/* ---------------------------------------------------------------------------
+   Dark mode (toggle in the header; class "dark" on <html>).
+   --------------------------------------------------------------------------- */
+.dark {
+  --background: oklch(0.14 0.03 278);
+  --foreground: oklch(0.96 0.01 280);
+  --card: oklch(0.19 0.035 280);
+  --card-foreground: oklch(0.96 0.01 280);
+  --popover: oklch(0.2 0.035 280);
+  --popover-foreground: oklch(0.96 0.01 280);
+  --primary: oklch(0.66 0.22 285);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.25 0.035 280);
+  --secondary-foreground: oklch(0.94 0.01 280);
+  --muted: oklch(0.23 0.03 280);
+  --muted-foreground: oklch(0.72 0.03 280);
+  --accent: oklch(0.28 0.06 285);
+  --accent-foreground: oklch(0.96 0.01 280);
+  --destructive: oklch(0.65 0.21 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --success: oklch(0.74 0.16 160);
+  --warning: oklch(0.8 0.15 80);
+  --border: oklch(1 0 0 / 0.1);
+  --input: oklch(1 0 0 / 0.15);
+  --ring: oklch(0.66 0.22 285);
+  --sidebar: oklch(0.17 0.03 279);
+  color-scheme: dark;
+}
+
+/* Landing page animations */
+@theme {
+  --animate-float-slow: float-slow 18s ease-in-out infinite;
+  --animate-float-slower: float-slow 26s ease-in-out infinite reverse;
+  --animate-gradient-x: gradient-x 8s ease infinite;
+  --animate-marquee: marquee 30s linear infinite;
+  --animate-bob: bob 6s ease-in-out infinite;
+}
+@keyframes float-slow {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(6%, -8%) scale(1.08); }
+  66% { transform: translate(-5%, 6%) scale(0.95); }
+}
+@keyframes gradient-x {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.landing-grid {
+  background-image: radial-gradient(color-mix(in oklch, var(--foreground) 12%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow, .animate-float-slower, .animate-gradient-x, .animate-marquee, .animate-bob { animation: none; }
+}
+/* Voice agent orb (landing hero) */
+@theme {
+  --animate-ripple: ripple 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+  --animate-spin-slow: spin 14s linear infinite;
+  --animate-spin-fast: spin 1.4s linear infinite;
+  --animate-voice-soft: voice-soft 1.6s ease-in-out infinite;
+  --animate-breathe: breathe 4s ease-in-out infinite;
+  --animate-fade-up: fade-up 0.5s ease-out both;
+}
+@keyframes ripple {
+  0% { transform: scale(1); opacity: 0.45; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+@keyframes voice-soft {
+  0%, 100% { transform: scaleY(0.2); }
+  50% { transform: scaleY(0.5); }
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-ripple, .animate-spin-slow, .animate-spin-fast, .animate-voice-soft, .animate-breathe, .animate-fade-up { animation: none; }
+}

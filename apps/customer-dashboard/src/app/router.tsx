@@ -20,6 +20,19 @@ import { WorkflowEditorPage, WorkflowsPage } from '@/pages/workflows/WorkflowsPa
 import { IntegrationsPage } from '@/pages/integrations/IntegrationsPage';
 import { MessagesPage } from '@/pages/messages/MessagesPage';
 import { WebsitesPage } from '@/pages/websites/WebsitesPage';
+import { ReportsPage } from '@/pages/reports/ReportsPage';
+import { SupportPage } from '@/pages/support/SupportPage';
+import {
+  AdminOrganizationDetailPage,
+  AdminOrganizationsPage,
+  AdminOverviewPage,
+  AdminShell,
+  AdminSubscriptionsPage,
+  AdminSupportPage,
+  AdminUsersPage,
+} from '@/pages/admin/AdminConsole';
+import { AdminPlansPage } from '@/pages/admin/AdminPlans';
+import { HomeRoute, LandingPage } from '@/pages/LandingPage';
 import { ContactDetailPage, ContactsPage } from '@/pages/crm/ContactsPage';
 import { CrmSettingsPage } from '@/pages/crm/CrmSettingsPage';
 import { LeadDetailPage } from '@/pages/crm/LeadDetailPage';
@@ -31,7 +44,6 @@ import { SubscriptionPage } from '@/pages/billing/SubscriptionPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
 import { OverviewPage } from '@/pages/OverviewPage';
 import { PlannedFeaturePage } from '@/pages/PlannedFeaturePage';
-import { RootRedirect } from '@/pages/RootRedirect';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { TeamPage } from '@/pages/TeamPage';
 import { AppShell } from './AppShell';
@@ -48,6 +60,8 @@ const AVAILABLE_PAGES: Record<string, ComponentType> = {
   conversations: ConversationsPage,
   messages: MessagesPage,
   website: WebsitesPage,
+  reports: ReportsPage,
+  support: SupportPage,
   workflows: WorkflowsPage,
   appointments: AppointmentsPage,
   integrations: IntegrationsPage,
@@ -128,16 +142,34 @@ export const routes: RouteObject[] = [
           { path: '/forgot-password', element: <ForgotPasswordPage /> },
         ],
       },
+      // Public landing page for visitors; signed-in users go to their dashboard.
+      { path: '/', element: <HomeRoute /> },
+      // The landing page itself, reachable while signed in (no logout needed).
+      { path: '/home', element: <LandingPage /> },
       { path: '/check-email', element: <CheckEmailPage /> },
       { path: '/auth/callback', element: <AuthCallbackPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
       {
         element: <RequireAuth />,
         children: [
-          { path: '/', element: <RootRedirect /> },
           { path: '/onboarding', element: <OnboardingPage /> },
           { path: '/invitations/accept', element: <AcceptInvitationPage /> },
           { path: '/o/:orgId', element: <AppShell />, errorElement: <RouteErrorPage />, children: orgChildren },
+          {
+            path: '/admin',
+            element: <AdminShell />,
+            errorElement: <RouteErrorPage />,
+            children: [
+              { index: true, element: <AdminOverviewPage /> },
+              { path: 'organizations', element: <AdminOrganizationsPage /> },
+              { path: 'organizations/:organizationId', element: <AdminOrganizationDetailPage /> },
+              { path: 'users', element: <AdminUsersPage /> },
+              { path: 'support', element: <AdminSupportPage /> },
+              { path: 'subscriptions', element: <AdminSubscriptionsPage /> },
+              { path: 'plans', element: <AdminPlansPage /> },
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

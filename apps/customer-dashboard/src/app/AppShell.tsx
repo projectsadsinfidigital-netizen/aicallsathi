@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { AudioLines, Check, ChevronsUpDown, LogOut, Menu, Plus, UserRound, X } from 'lucide-react';
+import { AudioLines, Check, ChevronsUpDown, House, LogOut, Menu, Plus, ShieldCheck, UserRound, X } from 'lucide-react';
 import * as React from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/auth/AuthProvider';
@@ -19,6 +19,7 @@ import { can, rememberOrganization, useCurrentMembership } from '@/hooks/use-me'
 import { api } from '@/lib/api';
 import { cn, formatDate, initials } from '@/lib/utils';
 import { ROLE_LABELS } from '@voxlead/shared-types';
+import { ThemeToggle } from '@/lib/theme';
 import { NAV_ITEMS } from './navigation';
 
 export function Logo({ className }: { className?: string }) {
@@ -124,6 +125,14 @@ function UserMenu() {
         <DropdownMenuItem onSelect={() => navigate(`/o/${orgId}/settings?tab=profile`)}>
           <UserRound aria-hidden /> Profile & security
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate('/home')}>
+          <House aria-hidden /> VoxLead home page
+        </DropdownMenuItem>
+        {data?.isSuperadmin && (
+          <DropdownMenuItem onSelect={() => navigate('/admin')}>
+            <ShieldCheck aria-hidden /> Superadmin console
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           onSelect={async () => {
             await signOut('local');
@@ -238,7 +247,9 @@ export function AppShell() {
   const sidebarContent = (onNavigate?: () => void) => (
     <>
       <div className="flex h-16 items-center px-6">
-        <Logo />
+        <Link to="/home" aria-label="VoxLead home page" title="VoxLead home page" onClick={onNavigate} className="rounded-md focus-visible:outline-2 focus-visible:outline-ring">
+          <Logo />
+        </Link>
       </div>
       <div className="px-3 pb-3">
         <OrgSwitcher />
@@ -271,6 +282,7 @@ export function AppShell() {
           <div className="flex-1" />
           {membership.organization.status === 'suspended' && <Badge variant="destructive">Organization suspended</Badge>}
           <IntegrationModeBadge />
+          <ThemeToggle />
           <UserMenu />
         </header>
         <SubscriptionBanner orgId={orgId} />

@@ -1,6 +1,6 @@
 # Phase 9 report — Website integration
 
-Status: complete, awaiting review. Migration `20261129000100_website_integration.sql` is **not yet applied to the cloud database** (needs your approval).
+Status: complete and approved. Migration `20261129000100_website_integration.sql` was applied to the cloud database on 2026-11-29.
 
 ## What was built
 
@@ -59,4 +59,4 @@ Uses existing plan features: `website_integration` + `websites` limit (Starter 1
 - `PUBLIC_API_URL` must be set in production so the embed snippet points at the public API host.
 
 ## Next step
-Review. Then, with your approval: apply migration `20261129000100` to the cloud database, and start Phase 10.
+Phase 10a (reports, support, superadmin console, developer console).
