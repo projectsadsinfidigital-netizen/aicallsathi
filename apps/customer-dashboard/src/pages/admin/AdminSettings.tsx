@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DemoCallTestResultDTO, PlatformSettingsDTO } from '@voxlead/shared-types';
-import { CheckCircle2, Globe, KeyRound, PhoneCall, ShieldAlert, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Globe, KeyRound, PhoneCall, ShieldAlert, Smartphone, XCircle } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/app/AppShell';
@@ -118,9 +118,15 @@ function PublicUrlCard({ s }: { s: PlatformSettingsDTO }) {
 
 // ------------------------------------------------------------------ demo-call line
 function TestResult({ r }: { r: DemoCallTestResultDTO }) {
-  const row = (ok: boolean, label: string, detail?: string) => (
+  const row = (ok: boolean, label: string, detail?: string, warn = false) => (
     <li className="flex items-start gap-2 text-sm">
-      {ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden /> : <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />}
+      {ok ? (
+        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+      ) : warn ? (
+        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-label="Warning" />
+      ) : (
+        <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+      )}
       <span><span className="font-medium">{label}</span>{detail ? ` — ${detail}` : ''}</span>
     </li>
   );
@@ -132,6 +138,7 @@ function TestResult({ r }: { r: DemoCallTestResultDTO }) {
         r.fromNumber.ok,
         'Caller number',
         r.fromNumber.ok ? (r.fromNumber.kind === 'verified_caller_id' ? 'your verified caller ID (fine for testing; use a Twilio number for real visitors)' : 'a Twilio number in this account') : r.fromNumber.error,
+        r.fromNumber.kind === 'unlisted',
       )}
     </ul>
   );
@@ -202,6 +209,49 @@ function DemoCallCard({ s }: { s: PlatformSettingsDTO }) {
   );
 }
 
+// ------------------------------------------------------------------ test numbers
+function DemoTestersCard({ s }: { s: PlatformSettingsDTO }) {
+  const t = s.demoTesters;
+  const save = useSave<{ numbers: string[]; ignoreHours: boolean; skipDailyLimits: boolean }>('/admin/settings/demo-testers');
+  const init = () => ({ numbers: t.numbers.join(', '), ignoreHours: t.ignoreHours, skipDailyLimits: t.skipDailyLimits });
+  const [f, setF] = React.useState(init);
+  React.useEffect(() => setF(init()), [t.numbers.join(','), t.ignoreHours, t.skipDailyLimits]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = f.numbers.split(/[,\n]/).map((n) => n.trim()).filter(Boolean);
+  return (
+    <Card>
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
+        <div>
+          <CardTitle className="flex items-center gap-2"><Smartphone className="size-5 text-violet-500" aria-hidden /> Test numbers</CardTitle>
+          <CardDescription>Your own phones for testing the live demo call. Visitors are never affected, and the SMS code is still required.</CardDescription>
+        </div>
+        {t.numbers.length > 0 && <Badge variant="warning">{t.numbers.length} active</Badge>}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {save.error && <Alert variant="destructive" title={errorMessage(save.error)} />}
+        <FormField id="dt-numbers" label="Mobile numbers (up to 5, comma separated)">
+          <Input placeholder="98765 43210, +91 91234 56789" value={f.numbers} onChange={(e) => setF({ ...f, numbers: e.target.value })} />
+        </FormField>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={f.ignoreHours} onChange={(e) => setF({ ...f, ignoreHours: e.target.checked })} />
+          <span>Allow calls outside 9 am – 9 pm IST <span className="block text-xs text-muted-foreground">Only to these numbers. Real visitors are always called within calling hours.</span></span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={f.skipDailyLimits} onChange={(e) => setF({ ...f, skipDailyLimits: e.target.checked })} />
+          <span>Skip the daily demo limits <span className="block text-xs text-muted-foreground">So you can test the same number many times. The hourly safety cap still applies.</span></span>
+        </label>
+        <div className="flex flex-wrap justify-end gap-2">
+          {t.numbers.length > 0 && (
+            <Button variant="ghost" onClick={() => save.mutate({ numbers: [], ignoreHours: false, skipDailyLimits: false })}>Remove all</Button>
+          )}
+          <Button disabled={list.length === 0 || list.length > 5} loading={save.isPending} onClick={() => save.mutate({ numbers: list, ignoreHours: f.ignoreHours, skipDailyLimits: f.skipDailyLimits })}>
+            Save test numbers
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function AdminSettingsPage() {
   const q = useQuery({ queryKey: KEY, queryFn: ({ signal }) => api.get<PlatformSettingsDTO>('/admin/settings', signal) });
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
@@ -213,6 +263,7 @@ export function AdminSettingsPage() {
       <IntegrationModeCard s={s} />
       <PublicUrlCard s={s} />
       <DemoCallCard s={s} />
+      <DemoTestersCard s={s} />
     </div>
   );
 }

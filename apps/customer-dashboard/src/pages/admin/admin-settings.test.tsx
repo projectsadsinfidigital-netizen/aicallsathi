@@ -12,6 +12,7 @@ const settings: PlatformSettingsDTO = {
   integrationMode: { value: 'mock', source: 'env', envDefault: 'mock' },
   publicApiUrl: { value: null, source: 'env', envDefault: null },
   demoCall: { mode: 'simulated', source: 'admin', accountSid: SID, authTokenHint: '••••9z8y', fromNumber: '+14155550100', verifyServiceSid: null, complete: false },
+  demoTesters: { numbers: [], ignoreHours: false, skipDailyLimits: false },
   updatedAt: null,
 };
 const sent: Array<{ method: string; path: string; body: unknown }> = [];

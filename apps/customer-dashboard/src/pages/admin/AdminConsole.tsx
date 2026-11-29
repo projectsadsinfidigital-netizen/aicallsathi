@@ -440,10 +440,16 @@ const DEMO_STATUS_VARIANT: Record<string, 'success' | 'destructive' | 'secondary
 };
 
 export function AdminDemoCallsPage() {
+  const qc = useQueryClient();
   const list = useQuery({ queryKey: key('demo-calls'), queryFn: ({ signal }) => api.get<AdminDemoCallDTO[]>('/admin/demo-calls', signal), refetchInterval: 30_000 });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.delete(`/admin/demo-calls/${id}`),
+    onSuccess: () => (toast.success('Removed. That number can request a demo again.'), qc.invalidateQueries({ queryKey: key('demo-calls') })),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   return (
     <div className="space-y-4">
-      <PageHeader title="Demo calls" description="Visitors who asked for a demo call on the landing page — your own prospects. Follow up with the ones who completed a call." />
+      <PageHeader title="Demo calls" description="Visitors who asked for a demo call on the landing page — your own prospects. Use Reset on your own test requests to try the same number again today." />
       {list.error ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (
@@ -460,6 +466,7 @@ export function AdminDemoCallsPage() {
                 <TableHead>Phone</TableHead>
                 <TableHead>Language</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="text-right">Test</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -473,6 +480,11 @@ export function AdminDemoCallsPage() {
                     <Badge variant={DEMO_STATUS_VARIANT[d.status] ?? 'outline'}>{d.status.replace('_', ' ')}</Badge>
                     {d.mode === 'simulated' && <Badge variant="outline" className="ml-1">preview</Badge>}
                     {d.error && <span className="block text-xs text-destructive">{d.error}</span>}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button size="sm" variant="ghost" aria-label={`Reset demo request for ${d.phone}`} loading={remove.isPending && remove.variables === d.id} onClick={() => remove.mutate(d.id)}>
+                      Reset
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}

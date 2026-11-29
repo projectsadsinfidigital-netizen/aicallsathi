@@ -88,6 +88,14 @@ describe('simulated mode (default)', () => {
     const list = (await api(app, await tokenFor(staff)).get('/admin/demo-calls')).body.data;
     expect(list.find((r: { name: string }) => r.name === 'Ravi')).toMatchObject({ phone: '+919876543210', language: 'hi-IN', status: 'simulated' });
     expect(JSON.stringify(list)).not.toMatch(/token_hash|otp_hash|ip_hash|"token"|devCode/);
+
+    // Reset: removing a test request frees the number's daily allowance.
+    const ravi = list.find((r: { name: string }) => r.name === 'Ravi');
+    expect((await api(app, await tokenFor(user)).delete(`/admin/demo-calls/${ravi.id}`)).status).toBe(403);
+    expect((await api(app, await tokenFor(staff)).delete(`/admin/demo-calls/${ravi.id}`)).status).toBe(204);
+    expect((await api(app, await tokenFor(staff)).delete(`/admin/demo-calls/${ravi.id}`)).status).toBe(404);
+    const audit = await db.query(`select 1 from public.audit_logs where action = 'platform.demo_call_removed'`);
+    expect(audit.rows).toHaveLength(1);
   });
 });
 
@@ -107,7 +115,11 @@ describe('live mode (fake Twilio)', () => {
       {
         [`POST /v2/Services/${VA}/Verifications`]: { status: 'pending' },
         [`POST /v2/Services/${VA}/VerificationCheck`]: (body: string) => ({ status: new URLSearchParams(body).get('Code') === '424242' ? 'approved' : 'pending' }),
-        [`POST /2010-04-01/Accounts/${SID}/Calls.json`]: { sid: 'CA_demo_1', status: 'queued' },
+        // Behaves like a Twilio "Limited trial": only To / From / Url are allowed.
+        [`POST /2010-04-01/Accounts/${SID}/Calls.json`]: (body: string) =>
+          body.includes('StatusCallback') || body.includes('Timeout')
+            ? new Response(JSON.stringify({ code: 21236, message: 'Invalid or disallowed parameters provided - trial accounts have limited parameter access, upgrade your account to unlock full functionality' }), { status: 400 })
+            : { sid: 'CA_demo_1', status: 'queued' },
       },
       calls,
     );
@@ -135,7 +147,11 @@ describe('live mode (fake Twilio)', () => {
     expect((await verify(app, requestId, token, '111111')).body.error.code).toBe('DEMO_OTP_INVALID');
     const ok = await verify(app, requestId, token, '424242');
     expect(ok.body.data).toMatchObject({ status: 'calling', mode: 'live' });
-    const placed = new URLSearchParams(calls.find((c) => c.url.endsWith('/Calls.json'))!.body);
+    // Full request, then without status events, then basic only — the last one succeeds.
+    const attempts = calls.filter((c) => c.url.endsWith('/Calls.json'));
+    expect(attempts).toHaveLength(3);
+    const placed = new URLSearchParams(attempts.at(-1)!.body);
+    expect([...placed.keys()].sort()).toEqual(['From', 'To', 'Url']);
     expect(placed.get('To')).toBe('+919811122233');
     expect(placed.get('From')).toBe('+918000000000');
     expect(placed.get('Url')).toBe(`${PUBLIC}/api/v1/webhooks/demo-call/${requestId}/twiml?step=0`);
@@ -148,8 +164,12 @@ describe('live mode (fake Twilio)', () => {
     expect(twiml.text).toContain('नमस्ते Meera!');
     expect(twiml.text).toContain(`<Gather input="speech dtmf" language="hi-IN"`);
     expect(twiml.text).toContain(`step=1`);
+    // Without Twilio status events, progress comes from the conversation itself.
+    const status = async () => (await request(app).post(`/api/v1/public/demo-call/${requestId}/status`).send({ token })).body.data.status;
+    expect(await status()).toBe('in_progress');
     const last = await signedPost(`/api/v1/webhooks/demo-call/${requestId}/twiml?step=3`, { CallSid: 'CA_demo_1' });
     expect(last.text).toContain('<Hangup/>');
+    expect(await status()).toBe('completed');
 
     await signedPost(`/api/v1/webhooks/demo-call/${requestId}/status`, { CallSid: 'CA_demo_1', CallStatus: 'in-progress' });
     await signedPost(`/api/v1/webhooks/demo-call/${requestId}/status`, { CallSid: 'CA_demo_1', CallStatus: 'completed' });
@@ -161,6 +181,16 @@ describe('live mode (fake Twilio)', () => {
     const res = await start(app, { phone: '9822233344' });
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('DEMO_OUTSIDE_HOURS');
+
+    // A staff test number (admin panel) may be called at night; visitors still may not.
+    const staff = await createTestUser(db, { email: 'staff@live.test' });
+    await db.query(`insert into public.platform_admins (user_id) values ($1)`, [staff.id]);
+    const set = await api(app, await tokenFor(staff)).put('/admin/settings/demo-testers', { numbers: ['98222 33344'], ignoreHours: true, skipDailyLimits: true });
+    expect(set.body.data.demoTesters).toEqual({ numbers: ['+919822233344'], ignoreHours: true, skipDailyLimits: true });
+    expect((await start(app, { phone: '9822233344' })).status).toBe(201);
+    expect((await start(app, { phone: '9822233344' })).status).toBe(201); // daily limits skipped too
+    expect((await start(app, { phone: '9833344455' })).body.error.code).toBe('DEMO_OUTSIDE_HOURS');
+    expect((await api(app, await tokenFor(staff)).put('/admin/settings/demo-testers', { numbers: ['12345'], ignoreHours: true, skipDailyLimits: false })).status).toBe(422);
     vi.useRealTimers();
   });
 });

@@ -22,6 +22,13 @@ export function createDemoCallWebhookRouter(deps: AppDeps): express.Router {
     return !!t && !!base && validTwilioSignature(t.authToken, `${base}${req.originalUrl}`, params(req), req.get('x-twilio-signature'));
   };
   const xml = (res: Response, body: string) => res.status(200).type('text/xml').send(body);
+  const refuse = (req: Request, res: Response) => {
+    deps.logger.warn(
+      { path: req.path, hasSignature: !!req.get('x-twilio-signature'), publicApiUrl: deps.config.voice.publicApiUrl ?? null },
+      'Demo-call webhook refused: Twilio signature did not match. Save the account’s PRIMARY Auth Token in Platform settings (Twilio signs with the primary token), and make sure the Public API URL is the address Twilio calls.',
+    );
+    return res.status(403).type('text/plain').send('Invalid signature');
+  };
   const load = async (req: Request) => {
     const id = String(req.params.id ?? '');
     if (!UUID_RE.test(id)) return undefined;
@@ -31,10 +38,17 @@ export function createDemoCallWebhookRouter(deps: AppDeps): express.Router {
   // What the agent says next (step 0 = answer).
   router.post('/:id/twiml', async (req, res, next) => {
     try {
-      if (!signed(req)) return res.status(403).type('text/plain').send('Invalid signature');
+      if (!signed(req)) return refuse(req, res);
       const r = await load(req);
       if (!r || !['calling', 'in_progress'].includes(r.status)) return xml(res, hangup);
       const step = Math.max(0, Math.min(3, Number.parseInt(String(req.query.step ?? '0'), 10) || 0));
+      // Progress from the conversation itself (trial accounts may not send status callbacks).
+      const progress = step >= 3 ? 'completed' : r.status === 'calling' ? 'in_progress' : null;
+      if (progress) {
+        await withServiceContext(deps.db, { requestId: req.requestId }, (tx) =>
+          tx.query(`update public.demo_call_requests set status = $2, completed_at = case when $2 = 'completed' then now() else completed_at end where id = $1 and status in ('calling', 'in_progress')`, [r.id, progress]),
+        );
+      }
       const nextUrl = `${deps.config.voice.publicApiUrl}/api/v1/webhooks/demo-call/${r.id}/twiml?step=${step + 1}`;
       return xml(res, demoTwiml(r.language, r.name ?? '', step, nextUrl));
     } catch (e) {
@@ -45,7 +59,7 @@ export function createDemoCallWebhookRouter(deps: AppDeps): express.Router {
   // Call progress from Twilio.
   router.post('/:id/status', async (req, res, next) => {
     try {
-      if (!signed(req)) return res.status(403).type('text/plain').send('Invalid signature');
+      if (!signed(req)) return refuse(req, res);
       const p = params(req);
       const s = mapTwilioStatus(p.CallStatus);
       const r = await load(req);

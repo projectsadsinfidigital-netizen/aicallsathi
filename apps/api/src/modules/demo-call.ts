@@ -47,6 +47,7 @@ async function placeCall(ctx: Ctx, r: Row): Promise<{ status: string; sid: strin
     record: false,
     recordingUrl: '',
   });
+  if (res.ok && res.degraded) ctx.deps.logger.info({ demoCallId: r.id, degraded: res.degraded }, 'demo call placed with reduced Twilio parameters (trial account)');
   return res.ok ? { status: 'calling', sid: res.sid, error: null } : { status: 'failed', sid: null, error: res.message };
 }
 
@@ -80,7 +81,9 @@ export const demoCallRoutes = [
       const cfg = ctx.deps.config.demoCall;
       // Bots fill the hidden field: answer like a success and do nothing.
       if (b.website?.trim()) return { status: 201, data: { requestId: '00000000-0000-4000-8000-000000000000', token: newToken(), phoneMasked: maskPhone(b.phone), expiresAt: new Date().toISOString() } };
-      if (cfg.mode === 'live' && !withinCallingHours()) throw fail(422, 'DEMO_OUTSIDE_HOURS');
+      // Staff test numbers (admin panel) may skip calling hours / daily limits. Never visitors.
+      const tester = cfg.testers?.numbers.includes(b.phone) ? cfg.testers : undefined;
+      if (cfg.mode === 'live' && !withinCallingHours() && !tester?.ignoreHours) throw fail(422, 'DEMO_OUTSIDE_HOURS');
       const ipHash = hashIp(ctx.req.ip);
       const token = newToken();
       const otp = cfg.mode === 'simulated' ? newOtp() : null;
@@ -90,11 +93,13 @@ export const demoCallRoutes = [
             `select count(*) filter (where phone_e164 = $1)::int as by_phone,
                     count(*) filter (where phone_e164 = $1 and status in ('calling', 'in_progress', 'completed', 'simulated'))::int as calls_by_phone,
                     count(*) filter (where $2::text is not null and ip_hash = $2)::int as by_ip
-               from public.demo_call_requests where created_at > now() - interval '24 hours'`,
-            [b.phone, ipHash],
+               from public.demo_call_requests where created_at > now() - interval '24 hours' and mode = $3`,
+            // Preview (simulated) runs never use up the allowance for real calls, and vice versa.
+            [b.phone, ipHash, cfg.mode],
           )
         ).rows[0]!;
-        if (counts.calls_by_phone >= DEMO_LIMITS.callsPerPhonePerDay || counts.by_phone >= DEMO_LIMITS.requestsPerPhonePerDay || counts.by_ip >= DEMO_LIMITS.requestsPerIpPerDay) {
+        const overLimit = counts.calls_by_phone >= DEMO_LIMITS.callsPerPhonePerDay || counts.by_phone >= DEMO_LIMITS.requestsPerPhonePerDay || counts.by_ip >= DEMO_LIMITS.requestsPerIpPerDay;
+        if (overLimit && !tester?.skipDailyLimits) {
           throw fail(429, 'DEMO_LIMIT_REACHED');
         }
         return (
@@ -208,6 +213,23 @@ export const demoCallRoutes = [
   }),
 
   // ---------------------------------------------------------------- Superadmin
+  defineRoute({
+    method: 'delete',
+    path: '/admin/demo-calls/:requestId',
+    summary: 'Remove a demo request (e.g. your own test) so the number can request again today',
+    tag: 'Superadmin: console',
+    superadmin: true,
+    sensitive: true,
+    responses: { 204: 'Removed' },
+    handler: async (ctx) => {
+      if (!UUID_RE.test(ctx.params.requestId!)) throw fail(404, 'DEMO_NOT_FOUND');
+      await withServiceContext(ctx.deps.db, { requestId: ctx.req.requestId, ip: ctx.req.ip }, async (tx) => {
+        const r = (await tx.query<Row>(`delete from public.demo_call_requests where id = $1 returning id, mode, status`, [ctx.params.requestId])).rows[0];
+        if (!r) throw fail(404, 'DEMO_NOT_FOUND');
+        await tx.query(`select app.write_audit_log(null, 'platform.demo_call_removed', 'demo_call_request', $1, $2::jsonb)`, [r.id, JSON.stringify({ mode: r.mode, status: r.status })]);
+      }, { actorUserId: ctx.userId });
+    },
+  }),
   defineRoute({
     method: 'get',
     path: '/admin/demo-calls',

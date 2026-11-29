@@ -75,10 +75,31 @@ export async function createTwilioCall(
   fetchImpl: typeof fetch,
   creds: { accountSid: string; authToken: string },
   p: { to: string; from: string; answerUrl: string; statusUrl: string; record: boolean; recordingUrl: string },
+): Promise<{ ok: true; sid: string; status: CallStatus; degraded?: 'no_events' | 'basic' } | { ok: false; status: number; message: string }> {
+  const full = new URLSearchParams({ To: p.to, From: p.from, Url: p.answerUrl, StatusCallback: p.statusUrl, StatusCallbackMethod: 'POST', Timeout: '30', Record: String(p.record) });
+  for (const e of ['initiated', 'ringing', 'answered', 'completed']) full.append('StatusCallbackEvent', e);
+  if (p.record) full.set('RecordingStatusCallback', p.recordingUrl);
+  const first = await postTwilioCall(fetchImpl, creds, full);
+  if (first.ok || !isTrialParamError(first)) return first;
+  // Twilio "Limited trial" accounts reject optional parameters. Retry with fewer:
+  // first keep the end-of-call status callback, then only To / From / Url.
+  const reduced = await postTwilioCall(fetchImpl, creds, new URLSearchParams({ To: p.to, From: p.from, Url: p.answerUrl, StatusCallback: p.statusUrl, StatusCallbackMethod: 'POST' }));
+  if (reduced.ok) return { ...reduced, degraded: 'no_events' };
+  if (!isTrialParamError(reduced)) return reduced;
+  const basic = await postTwilioCall(fetchImpl, creds, new URLSearchParams({ To: p.to, From: p.from, Url: p.answerUrl }));
+  return basic.ok ? { ...basic, degraded: 'basic' } : basic;
+}
+
+/** Twilio's error for parameters a Limited trial account may not use. */
+export function isTrialParamError(r: { ok: boolean; message?: string }): boolean {
+  return !r.ok && /trial accounts have limited parameter access|disallowed parameters/i.test(r.message ?? '');
+}
+
+async function postTwilioCall(
+  fetchImpl: typeof fetch,
+  creds: { accountSid: string; authToken: string },
+  body: URLSearchParams,
 ): Promise<{ ok: true; sid: string; status: CallStatus } | { ok: false; status: number; message: string }> {
-  const body = new URLSearchParams({ To: p.to, From: p.from, Url: p.answerUrl, StatusCallback: p.statusUrl, StatusCallbackMethod: 'POST', Timeout: '30', Record: String(p.record) });
-  for (const e of ['initiated', 'ringing', 'answered', 'completed']) body.append('StatusCallbackEvent', e);
-  if (p.record) body.set('RecordingStatusCallback', p.recordingUrl);
   try {
     const res = await fetchImpl(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(creds.accountSid)}/Calls.json`, {
       method: 'POST',

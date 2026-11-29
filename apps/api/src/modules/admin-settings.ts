@@ -5,7 +5,7 @@
  */
 import { withServiceContext, type Queryable } from '@voxlead/database';
 import type { DemoCallTestResultDTO, PlatformSettingsDTO } from '@voxlead/shared-types';
-import { demoCallSettingSchema, integrationModeSettingSchema, publicUrlSettingSchema } from '@voxlead/validation';
+import { demoCallSettingSchema, demoTestersSettingSchema, integrationModeSettingSchema, publicUrlSettingSchema } from '@voxlead/validation';
 import { HttpError, messageFor } from '../http/errors.js';
 import { defineRoute, type HandlerContext } from '../http/route.js';
 import { applySettings, currentDemoCreds, encryptToken, readRows, settingsView } from '../platform/settings.js';
@@ -109,6 +109,21 @@ export const adminSettingsRoutes = [
     },
   }),
   defineRoute({
+    method: 'put',
+    path: `${B}/demo-testers`,
+    summary: 'Staff test numbers for the live demo call: may skip calling hours and daily limits (never visitors)',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    body: demoTestersSettingSchema,
+    responses: { 200: 'PlatformSettingsDTO' },
+    handler: async (ctx) => {
+      const b = ctx.body;
+      const value = b.numbers.length ? { numbers: b.numbers, ignoreHours: b.ignoreHours, skipDailyLimits: b.skipDailyLimits } : null;
+      return { data: await save(ctx, 'demo_testers', value, { count: b.numbers.length, ignoreHours: b.ignoreHours, skipDailyLimits: b.skipDailyLimits }) };
+    },
+  }),
+  defineRoute({
     method: 'delete',
     path: `${B}/demo-call`,
     summary: 'Forget the admin demo-call settings (falls back to .env)',
@@ -142,9 +157,10 @@ export const adminSettingsRoutes = [
         else if ((n.json.incoming_phone_numbers ?? []).length) from = { ok: true, kind: 'twilio_number' };
         else {
           const v = await twilioGet(f, `https://api.twilio.com/2010-04-01/Accounts/${sid}/OutgoingCallerIds.json${q}`, c.accountSid, c.authToken);
+          // Limited-trial "temporary trial numbers" can place calls but are not listed by these APIs.
           from = v.ok && (v.json.outgoing_caller_ids ?? []).length
             ? { ok: true, kind: 'verified_caller_id' }
-            : { ok: false, error: 'Not a Twilio number or verified caller ID in this account (check the + country code, e.g. +91…)' };
+            : { ok: false, kind: 'unlisted', error: 'Not listed in this account. If it is your Twilio trial number it can still work — place a test demo call. Otherwise check the + country code (e.g. +91…).' };
         }
       }
       const data: DemoCallTestResultDTO = {

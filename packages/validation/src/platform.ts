@@ -1,5 +1,6 @@
 import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES, SUPPORT_STATUSES } from '@voxlead/shared-types';
 import { z } from 'zod';
+import { normalizeIndianMobile } from './demo-call.js';
 
 const uuid = z.uuid();
 const days = z.coerce.number().int().refine((d) => [7, 30, 90].includes(d), 'Use 7, 30 or 90').default(30);
@@ -52,6 +53,24 @@ export const publicUrlSettingSchema = z.object({
     .max(300)
     .transform((u) => u.replace(/\/+$/, ''))
     .nullable(),
+});
+
+export const demoTestersSettingSchema = z.object({
+  numbers: z
+    .array(
+      z.string().transform((v, ctx) => {
+        const p = normalizeIndianMobile(v);
+        if (!p) {
+          ctx.addIssue({ code: 'custom', message: `${v} is not a valid Indian mobile number` });
+          return z.NEVER;
+        }
+        return p;
+      }),
+    )
+    .max(5, 'Up to 5 test numbers')
+    .transform((a) => [...new Set(a)]),
+  ignoreHours: z.boolean(),
+  skipDailyLimits: z.boolean(),
 });
 
 const emptyToUndef = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);

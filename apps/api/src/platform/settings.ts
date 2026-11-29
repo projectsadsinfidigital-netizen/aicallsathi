@@ -59,6 +59,11 @@ export function applySettings(config: ApiConfig, rows: Row[]): string[] {
       config.demoCall = { mode: 'simulated', twilio };
     } else config.demoCall = { mode: d.mode, twilio };
   }
+  const t = by.get('demo_testers')?.value;
+  config.demoCall = {
+    ...config.demoCall,
+    testers: t ? { numbers: (t.numbers as string[]) ?? [], ignoreHours: !!t.ignoreHours, skipDailyLimits: !!t.skipDailyLimits } : undefined,
+  };
   return warnings;
 }
 
@@ -107,6 +112,10 @@ export function settingsView(config: ApiConfig, rows: Row[]): PlatformSettingsDT
           verifyServiceSid: b.demoCall.twilio?.verifyServiceSid ?? null,
           complete: !!b.demoCall.twilio,
         },
+    demoTesters: (() => {
+      const t = by.get('demo_testers')?.value;
+      return { numbers: (t?.numbers as string[]) ?? [], ignoreHours: !!t?.ignoreHours, skipDailyLimits: !!t?.skipDailyLimits };
+    })(),
     updatedAt: latest ? new Date(latest).toISOString() : null,
   };
 }

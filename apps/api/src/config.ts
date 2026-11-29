@@ -87,6 +87,8 @@ const envSchema = z.object({
 export interface DemoCallConfig {
   mode: 'simulated' | 'live';
   twilio?: { accountSid: string; authToken: string; fromNumber: string; verifyServiceSid: string };
+  /** Staff test numbers (set in the admin panel): may skip calling hours / daily limits. */
+  testers?: { numbers: string[]; ignoreHours: boolean; skipDailyLimits: boolean };
 }
 
 function resolveDemoCall(e: z.infer<typeof envSchema>): DemoCallConfig {

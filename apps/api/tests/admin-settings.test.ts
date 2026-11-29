@@ -98,7 +98,8 @@ describe('platform settings', () => {
   });
 });
 
-describe('without an encryption key', () => {
+// Builds a second database from all migrations; slow on busy machines.
+describe('without an encryption key', { timeout: 120_000 }, () => {
   it('refuses to store secrets', async () => {
     const t = await setupTestApp({ credentialsKeyring: undefined });
     const staff = await createTestUser(t.db, { email: 'staff2@settings.test' });

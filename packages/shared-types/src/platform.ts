@@ -123,6 +123,8 @@ export interface PlatformSettingsDTO {
     /** All fields present for live calls. */
     complete: boolean;
   };
+  /** Staff test numbers for the live demo call (never visitors). */
+  demoTesters: { numbers: string[]; ignoreHours: boolean; skipDailyLimits: boolean };
   updatedAt: string | null;
 }
 
@@ -130,7 +132,7 @@ export interface DemoCallTestResultDTO {
   account: { ok: boolean; name?: string; type?: string; status?: string; error?: string };
   verify: { ok: boolean; name?: string; error?: string };
   /** kind: a number bought/claimed in Twilio, or your own phone verified as a caller ID. */
-  fromNumber: { ok: boolean; kind?: 'twilio_number' | 'verified_caller_id'; error?: string };
+  fromNumber: { ok: boolean; kind?: 'twilio_number' | 'verified_caller_id' | 'unlisted'; error?: string };
 }
 
 // ------------------------------------------------------------------ developer console
