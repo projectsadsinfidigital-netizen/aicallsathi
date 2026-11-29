@@ -5,6 +5,7 @@ import { createApp } from './app.js';
 import type { Scheduler } from './automation/scheduler.js';
 import { createSupabaseTokenVerifier } from './auth/token-verifier.js';
 import { loadConfig } from './config.js';
+import { loadPlatformSettings } from './platform/settings.js';
 
 const config = loadConfig();
 const logger = pino({
@@ -17,7 +18,7 @@ const logger = pino({
 if (config.integrationMode !== 'mock') {
   logger.warn(
     { integrationMode: config.integrationMode },
-    'Integration mode is not "mock". Provider adapters are not implemented in Phase 1; no external calls are made.',
+    'Integration mode (from .env) is not "mock": customers can connect real provider accounts. It can also be changed in Superadmin → Platform settings.',
   );
 }
 
@@ -36,6 +37,18 @@ const verifyToken = createSupabaseTokenVerifier({
 });
 
 const app = createApp({ config, db, verifyToken, logger });
+
+// Settings saved in Superadmin → Platform settings override .env. Load them before
+// serving, then refresh every minute so every API instance picks up changes.
+const refreshSettings = () =>
+  loadPlatformSettings(db, config)
+    .then((warnings) => warnings.forEach((w) => logger.warn(w)))
+    .catch((err) => logger.error({ err }, 'could not load platform settings; using .env values'));
+await refreshSettings();
+logger.info({ integrationMode: config.integrationMode, demoCall: config.demoCall.mode, publicApiUrl: config.voice.publicApiUrl ?? null }, 'platform settings');
+const settingsTimer = setInterval(refreshSettings, 60_000);
+settingsTimer.unref();
+
 const server = app.listen(config.port, config.host, () => {
   logger.info(`VoxLead API listening on http://localhost:${config.port}/api/v1 (docs: /api/docs)`);
 });

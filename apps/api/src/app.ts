@@ -26,6 +26,7 @@ import { supportRoutes } from './modules/support.js';
 import { adminRoutes } from './modules/admin.js';
 import { developerRoutes } from './modules/developer.js';
 import { demoCallRoutes } from './modules/demo-call.js';
+import { adminSettingsRoutes } from './modules/admin-settings.js';
 import { createDemoCallWebhookRouter } from './demo-call/webhooks.js';
 import { createWidgetRouter } from './website/public.js';
 import { createMessagingWebhookRouter, createUnsubscribeRouter } from './messaging/webhooks.js';
@@ -64,6 +65,7 @@ export const allRoutes: RouteDef[] = [
   ...adminRoutes,
   ...developerRoutes,
   ...demoCallRoutes,
+  ...adminSettingsRoutes,
 ];
 
 export function createApp(inputDeps: AppDeps): Express {

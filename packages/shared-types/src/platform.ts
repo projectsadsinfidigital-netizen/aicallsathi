@@ -104,6 +104,35 @@ export interface AdminUserDTO {
   organizations: Array<{ id: string; name: string; role: RoleKey; status: string }>;
 }
 
+// ------------------------------------------------------------------ platform settings (Superadmin)
+export type SettingSource = 'env' | 'admin';
+
+export interface PlatformSettingsDTO {
+  /** False when CREDENTIALS_ENCRYPTION_KEY is missing: secrets cannot be stored. */
+  encryptionReady: boolean;
+  integrationMode: { value: 'mock' | 'sandbox' | 'live'; source: SettingSource; envDefault: 'mock' | 'sandbox' | 'live' };
+  publicApiUrl: { value: string | null; source: SettingSource; envDefault: string | null };
+  demoCall: {
+    mode: 'simulated' | 'live';
+    source: SettingSource;
+    accountSid: string | null;
+    /** Last 4 characters only; the token itself is never returned. */
+    authTokenHint: string | null;
+    fromNumber: string | null;
+    verifyServiceSid: string | null;
+    /** All fields present for live calls. */
+    complete: boolean;
+  };
+  updatedAt: string | null;
+}
+
+export interface DemoCallTestResultDTO {
+  account: { ok: boolean; name?: string; type?: string; status?: string; error?: string };
+  verify: { ok: boolean; name?: string; error?: string };
+  /** kind: a number bought/claimed in Twilio, or your own phone verified as a caller ID. */
+  fromNumber: { ok: boolean; kind?: 'twilio_number' | 'verified_caller_id'; error?: string };
+}
+
 // ------------------------------------------------------------------ developer console
 export interface ApiRequestLogDTO {
   id: number;

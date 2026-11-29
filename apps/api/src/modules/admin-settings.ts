@@ -1,0 +1,158 @@
+/**
+ * Superadmin → Platform settings: integration environment, public API URL and the
+ * landing demo-call line (VoxLead's own Twilio). Changes apply immediately, are
+ * audit-logged, and secrets are write-only (stored encrypted, never returned).
+ */
+import { withServiceContext, type Queryable } from '@voxlead/database';
+import type { DemoCallTestResultDTO, PlatformSettingsDTO } from '@voxlead/shared-types';
+import { demoCallSettingSchema, integrationModeSettingSchema, publicUrlSettingSchema } from '@voxlead/validation';
+import { HttpError, messageFor } from '../http/errors.js';
+import { defineRoute, type HandlerContext } from '../http/route.js';
+import { applySettings, currentDemoCreds, encryptToken, readRows, settingsView } from '../platform/settings.js';
+
+type Ctx = HandlerContext<any, any>;
+const fail = (status: number, code: string, details?: unknown) => new HttpError(status, code, messageFor(code), details);
+const TAG = 'Superadmin: platform settings';
+const B = '/admin/settings';
+
+const svc = <T>(ctx: Ctx, fn: (tx: Queryable) => Promise<T>) =>
+  withServiceContext(ctx.deps.db, { requestId: ctx.req.requestId, ip: ctx.req.ip, userAgent: ctx.req.get('user-agent') }, fn, { actorUserId: ctx.userId });
+const audit = (tx: Queryable, key: string, meta: object) =>
+  tx.query(`select app.write_audit_log(null, 'platform.settings_updated', 'platform_setting', null, $1::jsonb)`, [JSON.stringify({ key, ...meta })]);
+
+/** Saves (or clears) one setting, re-applies all settings and returns the admin view. */
+async function save(ctx: Ctx, key: string, value: object | null, meta: object, secret?: object | null): Promise<PlatformSettingsDTO> {
+  const rows = await svc(ctx, async (tx) => {
+    if (value === null) await tx.query(`delete from public.platform_settings where key = $1`, [key]);
+    else
+      await tx.query(
+        `insert into public.platform_settings (key, value, secret, updated_by, updated_at) values ($1, $2::jsonb, $3::jsonb, $4, now())
+         on conflict (key) do update set value = excluded.value, secret = case when $5 then excluded.secret else platform_settings.secret end,
+                                         updated_by = excluded.updated_by, updated_at = now()`,
+        [key, JSON.stringify(value), secret ? JSON.stringify(secret) : null, ctx.userId, secret !== undefined],
+      );
+    await audit(tx, key, meta);
+    return readRows(tx);
+  });
+  for (const w of applySettings(ctx.deps.config, rows)) ctx.deps.logger.warn(w);
+  return settingsView(ctx.deps.config, rows);
+}
+
+async function twilioGet(fetchImpl: typeof fetch, url: string, sid: string, token: string) {
+  try {
+    const res = await fetchImpl(url, { headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}` }, signal: AbortSignal.timeout(10_000) });
+    const json = (await res.json().catch(() => ({}))) as Record<string, any>;
+    return res.ok ? { ok: true as const, json } : { ok: false as const, error: String(json.message ?? `HTTP ${res.status}`).slice(0, 200) };
+  } catch {
+    return { ok: false as const, error: 'Twilio could not be reached.' };
+  }
+}
+
+export const adminSettingsRoutes = [
+  defineRoute({
+    method: 'get',
+    path: B,
+    summary: 'Platform settings (secrets are never returned)',
+    tag: TAG,
+    superadmin: true,
+    responses: { 200: 'PlatformSettingsDTO' },
+    handler: async (ctx) => {
+      const rows = await svc(ctx, readRows);
+      return { data: settingsView(ctx.deps.config, rows) };
+    },
+  }),
+  defineRoute({
+    method: 'put',
+    path: `${B}/integration-mode`,
+    summary: 'Most "real" environment customer integrations may use (null = use .env). Live needs confirm = "LIVE".',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    body: integrationModeSettingSchema,
+    responses: { 200: 'PlatformSettingsDTO' },
+    handler: async (ctx) => ({ data: await save(ctx, 'integration_mode', ctx.body.mode ? { mode: ctx.body.mode } : null, { mode: ctx.body.mode ?? 'env' }) }),
+  }),
+  defineRoute({
+    method: 'put',
+    path: `${B}/public-url`,
+    summary: 'HTTPS address providers call back (null = use .env)',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    body: publicUrlSettingSchema,
+    responses: { 200: 'PlatformSettingsDTO' },
+    handler: async (ctx) => ({ data: await save(ctx, 'public_api_url', ctx.body.url ? { url: ctx.body.url } : null, { url: ctx.body.url ?? 'env' }) }),
+  }),
+  defineRoute({
+    method: 'put',
+    path: `${B}/demo-call`,
+    summary: 'Landing demo-call line: VoxLead’s own Twilio account (token is write-only)',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    body: demoCallSettingSchema,
+    responses: { 200: 'PlatformSettingsDTO', 422: 'Incomplete for live / no encryption key' },
+    handler: async (ctx) => {
+      const b = ctx.body;
+      const cfg = ctx.deps.config;
+      if (b.authToken && !cfg.credentialsKeyring) throw fail(422, 'ENCRYPTION_KEY_MISSING');
+      const rows = await svc(ctx, readRows);
+      const stored = rows.find((r) => r.key === 'demo_call');
+      const hasToken = !!b.authToken || !!stored?.secret;
+      if (b.mode === 'live') {
+        const missing = [!b.accountSid && 'accountSid', !hasToken && 'authToken', !b.fromNumber && 'fromNumber', !b.verifyServiceSid && 'verifyServiceSid', !cfg.voice.publicApiUrl && 'publicApiUrl'].filter(Boolean);
+        if (missing.length) throw fail(422, 'DEMO_SETTINGS_INCOMPLETE', { missing });
+      }
+      const value = { mode: b.mode, accountSid: b.accountSid, fromNumber: b.fromNumber, verifyServiceSid: b.verifyServiceSid };
+      const secret = b.authToken ? encryptToken(cfg, b.authToken) : undefined;
+      return { data: await save(ctx, 'demo_call', value, { mode: b.mode, tokenChanged: !!b.authToken }, secret) };
+    },
+  }),
+  defineRoute({
+    method: 'delete',
+    path: `${B}/demo-call`,
+    summary: 'Forget the admin demo-call settings (falls back to .env)',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    responses: { 200: 'PlatformSettingsDTO' },
+    handler: async (ctx) => ({ data: await save(ctx, 'demo_call', null, { cleared: true }) }),
+  }),
+  defineRoute({
+    method: 'post',
+    path: `${B}/demo-call/test`,
+    summary: 'Check the demo-call Twilio account, Verify service and caller number (no call, no SMS)',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    responses: { 200: 'DemoCallTestResultDTO' },
+    handler: async (ctx) => {
+      const c = currentDemoCreds(ctx.deps.config, await svc(ctx, readRows));
+      if (!c.accountSid || !c.authToken) throw fail(422, 'DEMO_SETTINGS_INCOMPLETE', { missing: [!c.accountSid && 'accountSid', !c.authToken && 'authToken'].filter(Boolean) });
+      const f = ctx.deps.providerFetch ?? fetch;
+      const sid = encodeURIComponent(c.accountSid);
+      const acc = await twilioGet(f, `https://api.twilio.com/2010-04-01/Accounts/${sid}.json`, c.accountSid, c.authToken);
+      const ver = c.verifyServiceSid ? await twilioGet(f, `https://verify.twilio.com/v2/Services/${encodeURIComponent(c.verifyServiceSid)}`, c.accountSid, c.authToken) : { ok: false as const, error: 'Verify Service SID not set' };
+      let from: DemoCallTestResultDTO['fromNumber'] = { ok: false, error: 'From number not set' };
+      if (c.fromNumber) {
+        // A bought/trial Twilio number, or a verified caller ID (your own phone), can place calls.
+        const q = `?PhoneNumber=${encodeURIComponent(c.fromNumber)}`;
+        const n = await twilioGet(f, `https://api.twilio.com/2010-04-01/Accounts/${sid}/IncomingPhoneNumbers.json${q}`, c.accountSid, c.authToken);
+        if (!n.ok) from = { ok: false, error: n.error };
+        else if ((n.json.incoming_phone_numbers ?? []).length) from = { ok: true, kind: 'twilio_number' };
+        else {
+          const v = await twilioGet(f, `https://api.twilio.com/2010-04-01/Accounts/${sid}/OutgoingCallerIds.json${q}`, c.accountSid, c.authToken);
+          from = v.ok && (v.json.outgoing_caller_ids ?? []).length
+            ? { ok: true, kind: 'verified_caller_id' }
+            : { ok: false, error: 'Not a Twilio number or verified caller ID in this account (check the + country code, e.g. +91…)' };
+        }
+      }
+      const data: DemoCallTestResultDTO = {
+        account: acc.ok ? { ok: true, name: acc.json.friendly_name, type: acc.json.type, status: acc.json.status } : { ok: false, error: acc.error },
+        verify: ver.ok ? { ok: true, name: ver.json.friendly_name } : { ok: false, error: ver.error },
+        fromNumber: from,
+      };
+      return { data };
+    },
+  }),
+];

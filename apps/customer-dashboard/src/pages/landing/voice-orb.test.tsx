@@ -28,7 +28,7 @@ describe('VoiceAgentShowcase', { timeout: 20_000 }, () => {
     setReducedMotion(false);
     render(<VoiceAgentShowcase />);
     expect(screen.getByText('Speaking')).toBeInTheDocument();
-    expect(caption()).toContain('virtual assistant from Skyline Homes');
+    expect(caption()).toContain('virtual assistant from Adsinfi Digital Marketing');
     expect(screen.getByText(/Details appear here/)).toBeInTheDocument();
     advance(ORB_TIMING.speaking);
     expect(screen.getByText('Listening')).toBeInTheDocument();

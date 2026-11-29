@@ -1,0 +1,111 @@
+/**
+ * Superadmin → Platform settings: integration environment, public API URL and the
+ * demo-call line, managed from the admin panel instead of .env. Secrets are
+ * write-only and encrypted; every change is audited and applies immediately.
+ */
+import { randomBytes } from 'node:crypto';
+import type { Database } from '@voxlead/database';
+import { createTestUser } from '@voxlead/database/testing';
+import type { Express } from 'express';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parseKey } from '../src/integrations/crypto.js';
+import { api, fakeFetch, setupTestApp, tokenFor } from './helpers.js';
+
+const SID = `AC${'1'.repeat(32)}`;
+const VA = `VA${'2'.repeat(32)}`;
+const TOKEN = 'fake-twilio-auth-token-9z8y';
+
+let app: Express;
+let db: Database;
+let staffT: string;
+let userT: string;
+
+beforeAll(async () => {
+  const fake = fakeFetch({
+    [`GET /2010-04-01/Accounts/${SID}.json`]: { friendly_name: 'VoxLead', type: 'Trial', status: 'active' },
+    [`GET /v2/Services/${VA}`]: { friendly_name: 'VoxLead demo' },
+    [`GET /2010-04-01/Accounts/${SID}/IncomingPhoneNumbers.json`]: { incoming_phone_numbers: [{ phone_number: '+14155550100' }] },
+  });
+  ({ app, db } = await setupTestApp({ credentialsKeyring: { current: parseKey(randomBytes(32).toString('base64')) } }, { providerFetch: fake.fetch }));
+  const staff = await createTestUser(db, { email: 'staff@settings.test' });
+  const user = await createTestUser(db, { email: 'user@settings.test' });
+  await db.query(`insert into public.platform_admins (user_id) values ($1)`, [staff.id]);
+  [staffT, userT] = await Promise.all([tokenFor(staff), tokenFor(user)]);
+});
+afterAll(() => db.close());
+
+const A = (t = staffT) => api(app, t);
+
+describe('platform settings', () => {
+  it('Superadmins only; starts from .env', async () => {
+    expect((await A(userT).get('/admin/settings')).status).toBe(403);
+    expect((await A(userT).put('/admin/settings/integration-mode', { mode: 'sandbox' })).status).toBe(403);
+    const s = (await A().get('/admin/settings')).body.data;
+    expect(s).toMatchObject({
+      encryptionReady: true,
+      integrationMode: { value: 'mock', source: 'env', envDefault: 'mock' },
+      publicApiUrl: { value: null, source: 'env' },
+      demoCall: { mode: 'simulated', source: 'env', authTokenHint: null, complete: false },
+    });
+  });
+
+  it('switches the integration environment immediately; live needs confirmation; null returns to .env', async () => {
+    const s = await A().put('/admin/settings/integration-mode', { mode: 'sandbox' });
+    expect(s.body.data.integrationMode).toEqual({ value: 'sandbox', source: 'admin', envDefault: 'mock' });
+    expect((await request(app).get('/api/v1/health')).body.data?.integrationMode ?? (await request(app).get('/api/v1/health')).body.integrationMode).toBe('sandbox');
+    expect((await A().put('/admin/settings/integration-mode', { mode: 'live' })).status).toBe(422);
+    expect((await A().put('/admin/settings/integration-mode', { mode: 'live', confirm: 'LIVE' })).body.data.integrationMode.value).toBe('live');
+    expect((await A().put('/admin/settings/integration-mode', { mode: null })).body.data.integrationMode).toMatchObject({ value: 'mock', source: 'env' });
+  });
+
+  it('sets the public API URL (https only)', async () => {
+    expect((await A().put('/admin/settings/public-url', { url: 'http://insecure.test' })).status).toBe(422);
+    const r = await A().put('/admin/settings/public-url', { url: 'https://tunnel.example.test/' });
+    expect(r.body.data.publicApiUrl).toMatchObject({ value: 'https://tunnel.example.test', source: 'admin' });
+  });
+
+  it('stores the demo line with a write-only, encrypted token and turns live calls on', async () => {
+    const incomplete = await A().put('/admin/settings/demo-call', { mode: 'live', accountSid: SID });
+    expect(incomplete.body.error).toMatchObject({ code: 'DEMO_SETTINGS_INCOMPLETE', details: { missing: ['authToken', 'fromNumber', 'verifyServiceSid'] } });
+    expect((await A().put('/admin/settings/demo-call', { mode: 'simulated', accountSid: 'AC123' })).status).toBe(422);
+
+    const res = await A().put('/admin/settings/demo-call', { mode: 'live', accountSid: SID, authToken: TOKEN, fromNumber: '+14155550100', verifyServiceSid: VA });
+    expect(res.status).toBe(200);
+    expect(res.body.data.demoCall).toEqual({ mode: 'live', source: 'admin', accountSid: SID, authTokenHint: '••••9z8y', fromNumber: '+14155550100', verifyServiceSid: VA, complete: true });
+    expect(JSON.stringify(res.body)).not.toContain(TOKEN);
+    const row = (await db.query<{ secret: unknown; value: unknown }>(`select secret, value from public.platform_settings where key = 'demo_call'`)).rows[0]!;
+    expect(JSON.stringify(row)).not.toContain(TOKEN);
+    expect((await request(app).get('/api/v1/public/demo-call/config')).body.data.mode).toBe('live');
+
+    // Saving again without a token keeps the stored one.
+    const again = await A().put('/admin/settings/demo-call', { mode: 'live', accountSid: SID, fromNumber: '+14155550100', verifyServiceSid: VA });
+    expect(again.body.data.demoCall).toMatchObject({ authTokenHint: '••••9z8y', complete: true });
+  });
+
+  it('tests the Twilio connection without calling or texting anyone', async () => {
+    const t = (await A().post('/admin/settings/demo-call/test')).body.data;
+    expect(t).toEqual({ account: { ok: true, name: 'VoxLead', type: 'Trial', status: 'active' }, verify: { ok: true, name: 'VoxLead demo' }, fromNumber: { ok: true, kind: 'twilio_number' } });
+  });
+
+  it('audits every change and can fall back to .env', async () => {
+    const { rows } = await db.query<{ n: number }>(`select count(*)::int as n from public.audit_logs where action = 'platform.settings_updated'`);
+    // 3 integration-mode saves, 1 URL save, 2 demo-line saves (refused requests are not saved).
+    expect(rows[0]!.n).toBe(6);
+    const cleared = await A().delete('/admin/settings/demo-call');
+    expect(cleared.body.data.demoCall).toMatchObject({ mode: 'simulated', source: 'env', complete: false });
+    expect((await request(app).get('/api/v1/public/demo-call/config')).body.data.mode).toBe('simulated');
+  });
+});
+
+describe('without an encryption key', () => {
+  it('refuses to store secrets', async () => {
+    const t = await setupTestApp({ credentialsKeyring: undefined });
+    const staff = await createTestUser(t.db, { email: 'staff2@settings.test' });
+    await t.db.query(`insert into public.platform_admins (user_id) values ($1)`, [staff.id]);
+    const res = await api(t.app, await tokenFor(staff)).put('/admin/settings/demo-call', { mode: 'simulated', accountSid: SID, authToken: TOKEN });
+    expect(res.body.error.code).toBe('ENCRYPTION_KEY_MISSING');
+    expect((await api(t.app, await tokenFor(staff)).get('/admin/settings')).body.data.encryptionReady).toBe(false);
+    await t.db.close();
+  });
+});

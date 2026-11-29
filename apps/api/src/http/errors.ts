@@ -171,6 +171,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   TOO_MANY_OPEN_TICKETS: 'You have too many open tickets. Reply to an existing ticket instead.',
   ASSIGNEE_NOT_STAFF: 'Tickets can only be assigned to VoxLead staff.',
   ORGANIZATION_NOT_SUSPENDED: 'This organization is not suspended.',
+  ENCRYPTION_KEY_MISSING: 'Set CREDENTIALS_ENCRYPTION_KEY on the server before storing secrets.',
+  DEMO_SETTINGS_INCOMPLETE: 'Fill in every field (and the public API URL) before switching the demo line to live.',
   DEMO_NOT_FOUND: 'Demo request not found. Please start again.',
   DEMO_LIMIT_REACHED: 'This number or network has reached today’s demo limit. Please try again tomorrow.',
   DEMO_OUTSIDE_HOURS: 'Demo calls are placed between 9 am and 9 pm IST. Please try again then.',

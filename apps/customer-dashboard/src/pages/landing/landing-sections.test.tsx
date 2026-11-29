@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AiTrailer, TRAILER_SCRIPT } from './AiTrailer';
+import { AiTrailer, TRAILER_SCRIPT, TRAILER_SCRIPTS } from './AiTrailer';
 import { DEFAULT_INPUTS, estimateGrowth, GrowthCalculator } from './GrowthCalculator';
 import { speak, speakable } from './voice';
 import { WORKFLOW_STEP_MS, WORKFLOW_STEPS, WorkflowStory } from './WorkflowStory';
 
 /** A fake speechSynthesis that records utterances; call `finish()` to end the current one. */
 function fakeSpeech() {
-  const spoken: Array<{ text: string; pitch: number }> = [];
+  const spoken: Array<{ text: string; pitch: number; lang: string }> = [];
   let current: { onend?: () => void } | null = null;
   class Utterance {
     text: string;
@@ -24,7 +24,7 @@ function fakeSpeech() {
   const synth = {
     getVoices: () => [{ name: 'Google English India', lang: 'en-IN' }, { name: 'Other', lang: 'en-GB' }],
     speak: (u: Utterance) => {
-      spoken.push({ text: u.text, pitch: u.pitch });
+      spoken.push({ text: u.text, pitch: u.pitch, lang: u.lang });
       current = u;
     },
     cancel: vi.fn(),
@@ -71,15 +71,37 @@ describe('AiTrailer with sound', () => {
     render(<AiTrailer />);
     act(() => screen.getByRole('button', { name: /Play with sound/ }).click());
     act(() => void vi.advanceTimersByTime(600));
-    expect(s.spoken.at(-1)!.text).toContain('virtual assistant from Skyline Homes');
+    // Hinglish by default, spoken with a Hindi (India) voice.
+    expect(s.spoken.at(-1)!.text).toContain('Adsinfi Digital Marketing से');
+    expect(s.spoken.at(-1)!.lang).toBe('hi-IN');
     // Without "end", the fixed timer does not advance the call.
     act(() => void vi.advanceTimersByTime(2200));
-    expect(screen.queryByText('Yes, go ahead.')).not.toBeInTheDocument();
+    expect(screen.queryByText('हाँ, बोलिए।')).not.toBeInTheDocument();
     s.finish();
     act(() => void vi.advanceTimersByTime(350));
-    expect(screen.getByText('Yes, go ahead.')).toBeInTheDocument();
-    expect(s.spoken.at(-1)!.text).toBe('Yes, go ahead.');
+    expect(screen.getByText('हाँ, बोलिए।')).toBeInTheDocument();
+    expect(s.spoken.at(-1)!.text).toBe('हाँ, बोलिए।');
     expect(screen.getByRole('button', { name: /Sound on/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('speaks the last line too, and only then ends the call', () => {
+    motion(false);
+    const s = fakeSpeech();
+    render(<AiTrailer />);
+    act(() => screen.getByRole('button', { name: 'हिन्दी' }).click());
+    act(() => screen.getByRole('button', { name: /Play with sound/ }).click());
+    act(() => void vi.advanceTimersByTime(600));
+    const hindi = TRAILER_SCRIPTS.hi;
+    for (let n = 0; n < hindi.length - 1; n++) {
+      s.finish();
+      act(() => void vi.advanceTimersByTime(350));
+    }
+    expect(s.spoken.at(-1)!.text).toBe(hindi.at(-1)!.text);
+    expect(s.spoken.at(-1)!.text).toContain('बानेर साइट पर');
+    expect(screen.queryByText('Completed')).not.toBeInTheDocument();
+    s.finish();
+    act(() => void vi.advanceTimersByTime(350));
+    expect(screen.getByText('Completed')).toBeInTheDocument();
   });
 
   it('hides the sound button when the browser cannot speak', () => {

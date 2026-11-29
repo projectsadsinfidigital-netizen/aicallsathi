@@ -35,3 +35,31 @@ export const adminOrganizationsQuerySchema = z.object({
 });
 export const adminUsersQuerySchema = z.object({ q: z.string().trim().max(120).optional() });
 export const suspendOrganizationSchema = z.object({ reason: z.string().trim().min(3).max(500) });
+
+// ------------------------------------------------------------------ platform settings
+export const integrationModeSettingSchema = z
+  .object({
+    mode: z.enum(['mock', 'sandbox', 'live']).nullable(),
+    /** Type LIVE to allow live integrations (real customers, real charges). */
+    confirm: z.string().optional(),
+  })
+  .refine((v) => v.mode !== 'live' || v.confirm === 'LIVE', { message: 'Type LIVE to confirm', path: ['confirm'] });
+
+export const publicUrlSettingSchema = z.object({
+  /** null = use the .env value. */
+  url: z
+    .url({ protocol: /^https$/, message: 'Use an https:// address' })
+    .max(300)
+    .transform((u) => u.replace(/\/+$/, ''))
+    .nullable(),
+});
+
+const emptyToUndef = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
+export const demoCallSettingSchema = z.object({
+  mode: z.enum(['simulated', 'live']),
+  accountSid: z.preprocess(emptyToUndef, z.string().trim().regex(/^AC[0-9a-fA-F]{32}$/, 'Account SID starts with AC and has 34 characters').optional()),
+  /** Omit to keep the stored token. */
+  authToken: z.preprocess(emptyToUndef, z.string().trim().min(16).max(128).optional()),
+  fromNumber: z.preprocess(emptyToUndef, z.string().trim().regex(/^\+[1-9]\d{7,14}$/, 'Use international format, e.g. +14155550100').optional()),
+  verifyServiceSid: z.preprocess(emptyToUndef, z.string().trim().regex(/^VA[0-9a-fA-F]{32}$/, 'Verify Service SID starts with VA and has 34 characters').optional()),
+});

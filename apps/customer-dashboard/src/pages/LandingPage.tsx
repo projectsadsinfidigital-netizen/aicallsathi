@@ -279,7 +279,7 @@ export function LandingPage() {
         {/* Industry marquee */}
         <section className="border-y border-border/60 bg-card/40 py-5 backdrop-blur" aria-label="Industries">
           <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 sm:px-6">
-            <p className="hidden shrink-0 text-xs font-medium uppercase tracking-wider text-muted-foreground sm:block">Templates for</p>
+            <p className="hidden shrink-0 text-xs font-medium uppercase tracking-wider text-muted-foreground sm:block">Businesses we help</p>
             <div className="relative flex flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
               <ul className="flex shrink-0 animate-marquee gap-10 pr-10 text-sm font-medium text-muted-foreground">
                 {[...INDUSTRIES, ...INDUSTRIES].map((i, n) => (
