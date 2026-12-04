@@ -47,7 +47,7 @@ const FEATURES: Array<{ icon: LucideIcon; title: string; body: string }> = [
 ];
 
 const STEPS: Array<{ icon: LucideIcon; title: string; body: string }> = [
-  { icon: Plug, title: 'Connect your accounts', body: 'Link your own Twilio, WhatsApp, Meta and email accounts — or start with the built-in simulator.' },
+  { icon: Plug, title: 'Connect your accounts', body: 'Link your own Twilio, WhatsApp, Meta and email accounts.' },
   { icon: Bot, title: 'Build your agent', body: 'Pick an industry template, add your FAQs and qualification questions, and test it in a live chat.' },
   { icon: Rocket, title: 'Launch and follow up', body: 'Run campaigns, let leads from forms and ads flow in, and watch calls update your CRM automatically.' },
 ];
@@ -55,12 +55,12 @@ const STEPS: Array<{ icon: LucideIcon; title: string; body: string }> = [
 const PRINCIPLES = [
   { icon: KeyRound, title: 'Your accounts, your bills', body: 'Usage is billed by your providers straight to you — VoxLead never marks it up. We never ask for your passwords.' },
   { icon: ShieldCheck, title: 'Consent first', body: 'Every call and message is checked for consent, opt-outs, Do Not Contact and calling hours at the moment it is sent.' },
-  { icon: Sparkles, title: 'Test safely', body: 'Start in simulation mode with realistic mock calls and messages. Switch to sandbox or live only when you decide to.' },
+  { icon: Sparkles, title: 'Test safely', body: 'Test your agent in a live chat before it calls anyone. Try a sandbox or trial account first, then go live when you decide to.' },
 ];
 
 const FAQ = [
   { q: 'Do I pay VoxLead for calls and messages?', a: 'No. Your VoxLead subscription covers the software. Calls, SMS, WhatsApp and email are billed by your own provider accounts.' },
-  { q: 'Is there a free trial?', a: 'Yes — plans with a trial show it below. You can explore everything in simulation mode before connecting any provider.' },
+  { q: 'Is there a free trial?', a: 'Yes — plans with a trial show it below. Build and chat-test your agents before connecting any provider.' },
   { q: 'Can I use it with my existing website?', a: 'Yes. Verify your domain, paste one script tag, and forms and the chatbot send leads straight into the CRM.' },
   { q: 'Do you guarantee legal compliance?', a: 'No software can. VoxLead gives you consent records, opt-outs and calling-hour checks; you remain responsible for following the rules in your country.' },
 ];
@@ -452,7 +452,7 @@ export function LandingPage() {
           <div className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl bg-linear-to-r from-indigo-600 via-violet-600 to-indigo-600 bg-size-[200%_auto] px-6 py-16 text-center text-white shadow-2xl shadow-violet-600/20 animate-gradient-x">
             <div className="landing-grid absolute inset-0 opacity-40" aria-hidden />
             <h2 className="relative text-balance text-3xl font-semibold tracking-tight sm:text-4xl">Ready to let AI handle your first calls?</h2>
-            <p className="relative mx-auto mt-3 max-w-xl text-white/80">Set up an agent in minutes and test it in simulation mode — no provider account needed to explore.</p>
+            <p className="relative mx-auto mt-3 max-w-xl text-white/80">Set up an agent in minutes and chat-test it before connecting your own provider account.</p>
             <div className="relative mt-8 flex flex-wrap justify-center gap-3">
               <Button size="lg" asChild className="bg-white text-violet-700 shadow-lg hover:bg-white/90">
                 <Link to="/register">Start free trial</Link>

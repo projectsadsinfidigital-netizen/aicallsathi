@@ -10,11 +10,14 @@ const env = z
   .object({
     REDIS_URL: z.string().default('redis://127.0.0.1:6379'),
     LOG_LEVEL: z.string().default('info'),
-    VOXLEAD_INTEGRATION_MODE: z.enum(INTEGRATION_ENVIRONMENTS).default('mock'),
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    VOXLEAD_INTEGRATION_MODE: z.enum(INTEGRATION_ENVIRONMENTS).optional(),
     DATABASE_URL: z.string().optional(),
     DATABASE_SSL: z.enum(['true', 'false', '1', '0', '']).optional(),
     DATABASE_SSL_CA_FILE: z.string().optional(),
   })
+  .transform((e) => ({ ...e, VOXLEAD_INTEGRATION_MODE: e.VOXLEAD_INTEGRATION_MODE ?? (e.NODE_ENV === 'production' ? 'live' : 'mock') }))
+  .refine((e) => !(e.NODE_ENV === 'production' && e.VOXLEAD_INTEGRATION_MODE === 'mock'), 'VOXLEAD_INTEGRATION_MODE=mock is not allowed in production')
   .parse(process.env);
 
 const logger = pino({ level: env.LOG_LEVEL });

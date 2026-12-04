@@ -129,6 +129,13 @@ describe('catalog and environments', () => {
     expect(res.body.error.code).toBe('LIVE_CONFIRMATION_REQUIRED');
   });
 
+  it('live mode turns the simulator off', async () => {
+    const liveApp = buildTestApp(db, { integrationMode: 'live', credentialsKeyring: { current: parseKey(KEY) } });
+    const cat = (await api(liveApp, managerT).get(`${I()}/catalog`)).body.data;
+    expect(cat.providers.some((p: { key: string }) => p.key === 'mock')).toBe(false);
+    expect((await api(liveApp, ownerT).post(I(), { provider: 'mock', environment: 'mock' })).body.error.code).toBe('ENVIRONMENT_NOT_ALLOWED');
+  });
+
   it('cannot store real credentials without the encryption key', async () => {
     const noKey = buildTestApp(db, { integrationMode: 'sandbox', credentialsKeyring: undefined });
     const res = await api(noKey, ownerT).post(I(), { provider: 'twilio', environment: 'sandbox', config: { accountSid: TWILIO_SID }, credentials: { authToken: twilioToken } });

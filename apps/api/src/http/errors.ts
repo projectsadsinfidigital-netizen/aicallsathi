@@ -174,6 +174,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ENCRYPTION_KEY_MISSING: 'Set CREDENTIALS_ENCRYPTION_KEY on the server before storing secrets.',
   DEMO_SETTINGS_INCOMPLETE: 'Fill in every field (and the public API URL) before switching the demo line to live.',
   DEMO_NOT_FOUND: 'Demo request not found. Please start again.',
+  SIMULATOR_NOT_ALLOWED_IN_PRODUCTION: 'The simulator is not available on a production server. Choose sandbox or live.',
+  DEMO_UNAVAILABLE: 'Demo calls are not available right now. Please check back soon.',
   DEMO_LIMIT_REACHED: 'This number or network has reached today’s demo limit. Please try again tomorrow.',
   DEMO_OUTSIDE_HOURS: 'Demo calls are placed between 9 am and 9 pm IST. Please try again then.',
   DEMO_OTP_INVALID: 'That code is not correct. Please check the SMS and try again.',

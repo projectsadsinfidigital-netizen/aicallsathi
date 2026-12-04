@@ -8,6 +8,7 @@ import type {
   ProviderAccountDTO,
 } from '@voxlead/shared-types';
 import { addPhoneNumberSchema, connectProviderSchema, rotateCredentialsSchema, updateProviderAccountSchema } from '@voxlead/validation';
+import { isProduction, type ApiConfig } from '../config.js';
 import { decryptCredentials, encryptCredentials, maskSecret } from '../integrations/crypto.js';
 import { catalogEntry, getProvider, PROVIDERS, type ProviderAdapter } from '../integrations/providers.js';
 import { HttpError, messageFor } from '../http/errors.js';
@@ -19,9 +20,19 @@ type Ctx = HandlerContext<unknown, unknown>;
 const fail = (status: number, code: string, details?: unknown) => new HttpError(status, code, messageFor(code), details);
 const iso = (v: unknown) => (v == null ? null : new Date(v as string).toISOString());
 
-/** Environments this server allows (VOXLEAD_INTEGRATION_MODE is the ceiling; never raised automatically). */
-export function allowedEnvironments(mode: IntegrationEnvironment): IntegrationEnvironment[] {
-  return mode === 'live' ? ['mock', 'sandbox', 'live'] : mode === 'sandbox' ? ['mock', 'sandbox'] : ['mock'];
+/**
+ * Environments this server allows (VOXLEAD_INTEGRATION_MODE is the ceiling; never raised
+ * automatically). Production never allows the simulator.
+ */
+export function allowedEnvironments(config: Pick<ApiConfig, 'integrationMode' | 'nodeEnv'>): IntegrationEnvironment[] {
+  const mode = config.integrationMode;
+  const all: IntegrationEnvironment[] = mode === 'live' ? ['mock', 'sandbox', 'live'] : mode === 'sandbox' ? ['mock', 'sandbox'] : ['mock'];
+  return simulatorOff(config) ? all.filter((e) => e !== 'mock') : all;
+}
+
+/** Live mode and production servers are real accounts only: no simulator. */
+export function simulatorOff(config: Pick<ApiConfig, 'integrationMode' | 'nodeEnv'>): boolean {
+  return isProduction(config) || config.integrationMode === 'live';
 }
 
 function service<T>(ctx: Ctx, fn: (tx: Queryable) => Promise<T>) {
@@ -136,7 +147,7 @@ async function runTest(ctx: Ctx, tx: Queryable, orgId: string, accountId: string
   const acc = rows[0];
   if (!acc) throw fail(404, 'INTEGRATION_NOT_FOUND');
   if (acc.status === 'disconnected') throw fail(409, 'INTEGRATION_DISCONNECTED');
-  if (!allowedEnvironments(ctx.deps.config.integrationMode).includes(acc.environment)) throw fail(403, 'ENVIRONMENT_NOT_ALLOWED');
+  if (!allowedEnvironments(ctx.deps.config).includes(acc.environment)) throw fail(403, 'ENVIRONMENT_NOT_ALLOWED');
   const p = getProvider(acc.provider);
   if (!p?.test) throw fail(409, 'PROVIDER_NOT_AVAILABLE');
   const secrets = acc.environment === 'mock' ? {} : await loadSecrets(ctx, tx, orgId, accountId);
@@ -178,7 +189,12 @@ export const integrationRoutes = [
     responses: { 200: 'IntegrationCatalogDTO' },
     handler: async ({ deps }) => ({
       data: {
-        providers: PROVIDERS.map(catalogEntry),
+        // Live mode / production hide the simulator (and providers that only exist as a simulator).
+        providers: simulatorOff(deps.config)
+          ? PROVIDERS.map(catalogEntry)
+              .map((p) => ({ ...p, environments: p.environments.filter((e) => e !== 'mock') }))
+              .filter((p) => p.environments.length > 0)
+          : PROVIDERS.map(catalogEntry),
         maxEnvironment: deps.config.integrationMode,
         credentialsEncryptionReady: !!deps.config.credentialsKeyring,
         publicApiUrl: deps.config.voice.publicApiUrl ?? null,
@@ -220,7 +236,7 @@ export const integrationRoutes = [
       const p = getProvider(body.provider);
       if (!p || p.availability !== 'available') throw fail(404, 'PROVIDER_NOT_AVAILABLE');
       if (!p.environments.includes(body.environment)) throw fail(422, 'ENVIRONMENT_NOT_SUPPORTED');
-      if (!allowedEnvironments(deps.config.integrationMode).includes(body.environment)) throw fail(403, 'ENVIRONMENT_NOT_ALLOWED', { maxEnvironment: deps.config.integrationMode });
+      if (!allowedEnvironments(deps.config).includes(body.environment)) throw fail(403, 'ENVIRONMENT_NOT_ALLOWED', { maxEnvironment: deps.config.integrationMode });
       if (body.environment === 'live' && !body.confirmLive) throw fail(422, 'LIVE_CONFIRMATION_REQUIRED');
       const { secrets, plain } = validateFields(p, body.credentials, body.config, { requireSecrets: true, requireConfig: true });
       const id = randomUUID();
@@ -336,7 +352,7 @@ export const integrationRoutes = [
       data: await service(ctx, async (tx) => {
         const current = await loadDetail(tx, ctx.org.id, ctx.params.accountId!);
         if (current.status !== 'disconnected') throw fail(409, 'INTEGRATION_NOT_DISCONNECTED');
-        if (!allowedEnvironments(ctx.deps.config.integrationMode).includes(current.environment)) throw fail(403, 'ENVIRONMENT_NOT_ALLOWED');
+        if (!allowedEnvironments(ctx.deps.config).includes(current.environment)) throw fail(403, 'ENVIRONMENT_NOT_ALLOWED');
         const other = await tx.query(`select 1 from public.provider_accounts where organization_id = $1 and provider = $2 and environment = $3 and status <> 'disconnected'`, [
           ctx.org.id,
           current.provider,

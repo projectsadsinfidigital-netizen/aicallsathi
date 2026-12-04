@@ -4,11 +4,14 @@
  * audit-logged, and secrets are write-only (stored encrypted, never returned).
  */
 import { withServiceContext, type Queryable } from '@voxlead/database';
-import type { DemoCallTestResultDTO, PlatformSettingsDTO } from '@voxlead/shared-types';
-import { demoCallSettingSchema, demoTestersSettingSchema, integrationModeSettingSchema, publicUrlSettingSchema } from '@voxlead/validation';
+import type { DemoCallTestResultDTO, DemoVoiceTestResultDTO, PlatformSettingsDTO } from '@voxlead/shared-types';
+import { demoCallSettingSchema, demoTestersSettingSchema, demoVoiceSettingSchema, demoVoiceTestSchema, integrationModeSettingSchema, publicUrlSettingSchema } from '@voxlead/validation';
+import { isProduction } from '../config.js';
+import { sarvamSpeak } from '../demo-call/sarvam.js';
+import { demoLines } from '../demo-call/service.js';
 import { HttpError, messageFor } from '../http/errors.js';
 import { defineRoute, type HandlerContext } from '../http/route.js';
-import { applySettings, currentDemoCreds, encryptToken, readRows, settingsView } from '../platform/settings.js';
+import { applySettings, currentDemoCreds, currentVoiceKey, encryptToken, encryptVoiceKey, readRows, settingsView } from '../platform/settings.js';
 
 type Ctx = HandlerContext<any, any>;
 const fail = (status: number, code: string, details?: unknown) => new HttpError(status, code, messageFor(code), details);
@@ -70,7 +73,10 @@ export const adminSettingsRoutes = [
     sensitive: true,
     body: integrationModeSettingSchema,
     responses: { 200: 'PlatformSettingsDTO' },
-    handler: async (ctx) => ({ data: await save(ctx, 'integration_mode', ctx.body.mode ? { mode: ctx.body.mode } : null, { mode: ctx.body.mode ?? 'env' }) }),
+    handler: async (ctx) => {
+      if (ctx.body.mode === 'mock' && isProduction(ctx.deps.config)) throw fail(422, 'SIMULATOR_NOT_ALLOWED_IN_PRODUCTION');
+      return { data: await save(ctx, 'integration_mode', ctx.body.mode ? { mode: ctx.body.mode } : null, { mode: ctx.body.mode ?? 'env' }) };
+    },
   }),
   defineRoute({
     method: 'put',
@@ -121,6 +127,52 @@ export const adminSettingsRoutes = [
       const b = ctx.body;
       const value = b.numbers.length ? { numbers: b.numbers, ignoreHours: b.ignoreHours, skipDailyLimits: b.skipDailyLimits } : null;
       return { data: await save(ctx, 'demo_testers', value, { count: b.numbers.length, ignoreHours: b.ignoreHours, skipDailyLimits: b.skipDailyLimits }) };
+    },
+  }),
+  defineRoute({
+    method: 'put',
+    path: `${B}/demo-voice`,
+    summary: 'Demo-call voice: Sarvam AI (VoxLead’s own key, write-only) and the speaker',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    body: demoVoiceSettingSchema,
+    responses: { 200: 'PlatformSettingsDTO', 422: 'No API key / no encryption key' },
+    handler: async (ctx) => {
+      const b = ctx.body;
+      const cfg = ctx.deps.config;
+      if (b.apiKey && !cfg.credentialsKeyring) throw fail(422, 'ENCRYPTION_KEY_MISSING');
+      if (b.enabled && !b.apiKey && !currentVoiceKey(cfg, await svc(ctx, readRows))) throw fail(422, 'DEMO_SETTINGS_INCOMPLETE', { missing: ['apiKey'] });
+      const secret = b.apiKey ? encryptVoiceKey(cfg, b.apiKey) : undefined;
+      return { data: await save(ctx, 'demo_voice', { enabled: b.enabled, speaker: b.speaker }, { enabled: b.enabled, speaker: b.speaker, keyChanged: !!b.apiKey }, secret) };
+    },
+  }),
+  defineRoute({
+    method: 'delete',
+    path: `${B}/demo-voice`,
+    summary: 'Forget the admin demo-voice settings (falls back to .env)',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    responses: { 200: 'PlatformSettingsDTO' },
+    handler: async (ctx) => ({ data: await save(ctx, 'demo_voice', null, { cleared: true }) }),
+  }),
+  defineRoute({
+    method: 'post',
+    path: `${B}/demo-voice/test`,
+    summary: 'Speak the demo greeting with a Sarvam voice (uses a little Sarvam credit; no call)',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    body: demoVoiceTestSchema,
+    responses: { 200: 'DemoVoiceTestResultDTO' },
+    handler: async (ctx) => {
+      const key = ctx.body.apiKey ?? currentVoiceKey(ctx.deps.config, await svc(ctx, readRows));
+      if (!key) throw fail(422, 'DEMO_SETTINGS_INCOMPLETE', { missing: ['apiKey'] });
+      const text = demoLines(ctx.body.language, '', 0)[0]!;
+      const r = await sarvamSpeak(ctx.deps.providerFetch ?? fetch, key, text, ctx.body.language, ctx.body.speaker);
+      const data: DemoVoiceTestResultDTO = 'audio' in r ? { ok: true, audio: r.audio.toString('base64') } : { ok: false, error: r.error };
+      return { data };
     },
   }),
   defineRoute({

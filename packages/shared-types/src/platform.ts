@@ -108,6 +108,8 @@ export interface AdminUserDTO {
 export type SettingSource = 'env' | 'admin';
 
 export interface PlatformSettingsDTO {
+  /** Production server (NODE_ENV=production): the simulator and the simulated demo are not available. */
+  production: boolean;
   /** False when CREDENTIALS_ENCRYPTION_KEY is missing: secrets cannot be stored. */
   encryptionReady: boolean;
   integrationMode: { value: 'mock' | 'sandbox' | 'live'; source: SettingSource; envDefault: 'mock' | 'sandbox' | 'live' };
@@ -125,7 +127,32 @@ export interface PlatformSettingsDTO {
   };
   /** Staff test numbers for the live demo call (never visitors). */
   demoTesters: { numbers: string[]; ignoreHours: boolean; skipDailyLimits: boolean };
+  /** Sarvam AI voice for live demo calls (VoxLead's own key). */
+  demoVoice: {
+    /** True when demo calls currently speak with Sarvam. */
+    enabled: boolean;
+    source: SettingSource;
+    /** Last 4 characters only; the key itself is never returned. */
+    apiKeyHint: string | null;
+    speaker: string;
+  };
   updatedAt: string | null;
+}
+
+/** Sarvam Bulbul v3 voices: female first (the default is priya). */
+export const SARVAM_FEMALE_SPEAKERS = ['priya', 'neha', 'pooja', 'simran', 'kavya', 'ishita', 'shreya', 'ritu', 'roopa', 'tanya', 'shruti', 'suhani', 'kavitha', 'rupali'] as const;
+export const SARVAM_OTHER_SPEAKERS = [
+  'aditya', 'ashutosh', 'rahul', 'rohan', 'amit', 'dev', 'ratan', 'varun', 'manan', 'sumit', 'kabir', 'aayan', 'shubh',
+  'advait', 'anand', 'tarun', 'sunny', 'mani', 'gokul', 'vijay', 'mohit', 'rehan', 'soham',
+] as const;
+export const SARVAM_SPEAKERS = [...SARVAM_FEMALE_SPEAKERS, ...SARVAM_OTHER_SPEAKERS] as const;
+export const SARVAM_DEFAULT_SPEAKER = 'priya';
+
+export interface DemoVoiceTestResultDTO {
+  ok: boolean;
+  /** base64 WAV sample to play in the browser. */
+  audio?: string;
+  error?: string;
 }
 
 export interface DemoCallTestResultDTO {

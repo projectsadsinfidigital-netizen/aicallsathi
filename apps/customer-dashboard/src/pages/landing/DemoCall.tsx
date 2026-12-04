@@ -211,6 +211,16 @@ export function DemoCallSection() {
   const wait = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
   const attemptsLeft = verifyM.error instanceof ApiError ? (verifyM.error.details as { attemptsLeft?: number } | undefined)?.attemptsLeft : undefined;
 
+  if (mode === 'off') {
+    return (
+      <div className="rounded-3xl border bg-card/80 p-6 text-center shadow-2xl shadow-violet-500/10 sm:p-8">
+        <PhoneCall className="mx-auto size-8 text-violet-500" aria-hidden />
+        <h3 className="mt-3 font-semibold">Free demo calls are coming soon</h3>
+        <p className="mt-1 text-sm text-muted-foreground">Our demo line is being set up. Sign up to try VoxLead with your own account in the meantime.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="relative overflow-hidden rounded-3xl border bg-card/80 p-5 shadow-2xl shadow-violet-500/10 backdrop-blur-xl sm:p-8">
       <div className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-violet-500/15 blur-3xl" aria-hidden />

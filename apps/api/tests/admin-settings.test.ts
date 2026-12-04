@@ -15,6 +15,9 @@ import { api, fakeFetch, setupTestApp, tokenFor } from './helpers.js';
 const SID = `AC${'1'.repeat(32)}`;
 const VA = `VA${'2'.repeat(32)}`;
 const TOKEN = 'fake-twilio-auth-token-9z8y';
+const SARVAM_KEY = 'sk_test_sarvam_key_1234';
+const sarvamCalls: string[] = [];
+const sarvamKeys: string[] = [];
 
 let app: Express;
 let db: Database;
@@ -26,7 +29,19 @@ beforeAll(async () => {
     [`GET /2010-04-01/Accounts/${SID}.json`]: { friendly_name: 'VoxLead', type: 'Trial', status: 'active' },
     [`GET /v2/Services/${VA}`]: { friendly_name: 'VoxLead demo' },
     [`GET /2010-04-01/Accounts/${SID}/IncomingPhoneNumbers.json`]: { incoming_phone_numbers: [{ phone_number: '+14155550100' }] },
+    // Sarvam: the saved key works; any other key is rejected.
+    'POST /text-to-speech': (body: string) =>
+      sarvamCalls.push(body) && sarvamKeys.at(-1) === SARVAM_KEY
+        ? { request_id: 'r', audios: [Buffer.from('RIFF-sample').toString('base64')] }
+        : new Response('{"error":{"message":"Invalid API key"}}', { status: 403 }),
   });
+  // The fake only sees the body, so record the key header from the real fetch call.
+  const inner = fake.fetch;
+  fake.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const k = (init?.headers as Record<string, string> | undefined)?.['api-subscription-key'];
+    if (k) sarvamKeys.push(k);
+    return inner(input, init);
+  }) as typeof fetch;
   ({ app, db } = await setupTestApp({ credentialsKeyring: { current: parseKey(randomBytes(32).toString('base64')) } }, { providerFetch: fake.fetch }));
   const staff = await createTestUser(db, { email: 'staff@settings.test' });
   const user = await createTestUser(db, { email: 'user@settings.test' });
@@ -95,6 +110,33 @@ describe('platform settings', () => {
     const cleared = await A().delete('/admin/settings/demo-call');
     expect(cleared.body.data.demoCall).toMatchObject({ mode: 'simulated', source: 'env', complete: false });
     expect((await request(app).get('/api/v1/public/demo-call/config')).body.data.mode).toBe('simulated');
+  });
+
+  it('manages the Sarvam demo voice: write-only key, voice choice, sample, on/off', async () => {
+    expect((await A().get('/admin/settings')).body.data.demoVoice).toEqual({ enabled: false, source: 'env', apiKeyHint: null, speaker: 'priya' });
+    expect((await A(userT).put('/admin/settings/demo-voice', { enabled: true, speaker: 'neha' })).status).toBe(403);
+    // On without any key is refused; unknown voices are rejected.
+    expect((await A().put('/admin/settings/demo-voice', { enabled: true, speaker: 'neha' })).body.error).toMatchObject({ code: 'DEMO_SETTINGS_INCOMPLETE', details: { missing: ['apiKey'] } });
+    expect((await A().put('/admin/settings/demo-voice', { enabled: true, speaker: 'nobody', apiKey: SARVAM_KEY })).status).toBe(422);
+
+    // Sample with a typed (unsaved) key, then with a wrong key.
+    const ok = await A().post('/admin/settings/demo-voice/test', { speaker: 'neha', language: 'ta-IN', apiKey: SARVAM_KEY });
+    expect(ok.body.data).toEqual({ ok: true, audio: Buffer.from('RIFF-sample').toString('base64') });
+    expect(JSON.parse(sarvamCalls.at(-1)!)).toMatchObject({ speaker: 'neha', target_language_code: 'ta-IN', model: 'bulbul:v3' });
+    expect((await A().post('/admin/settings/demo-voice/test', { speaker: 'neha', apiKey: 'sk_wrong_key_000' })).body.data).toEqual({ ok: false, error: 'Invalid API key' });
+
+    const on = await A().put('/admin/settings/demo-voice', { enabled: true, speaker: 'neha', apiKey: SARVAM_KEY });
+    expect(on.body.data.demoVoice).toEqual({ enabled: true, source: 'admin', apiKeyHint: '••••1234', speaker: 'neha' });
+    expect(JSON.stringify(on.body)).not.toContain(SARVAM_KEY);
+    const { rows } = await db.query<{ secret: unknown; value: unknown }>(`select secret, value from public.platform_settings where key = 'demo_voice'`);
+    expect(JSON.stringify(rows[0])).not.toContain(SARVAM_KEY);
+    expect(rows[0]!.value).toEqual({ enabled: true, speaker: 'neha' });
+
+    // The saved key is used for samples; switching voice keeps the key; off keeps it too.
+    expect((await A().post('/admin/settings/demo-voice/test', { speaker: 'priya' })).body.data.ok).toBe(true);
+    expect((await A().put('/admin/settings/demo-voice', { enabled: true, speaker: 'kavya' })).body.data.demoVoice).toMatchObject({ enabled: true, speaker: 'kavya', apiKeyHint: '••••1234' });
+    expect((await A().put('/admin/settings/demo-voice', { enabled: false, speaker: 'kavya' })).body.data.demoVoice).toMatchObject({ enabled: false, apiKeyHint: '••••1234' });
+    expect((await A().delete('/admin/settings/demo-voice')).body.data.demoVoice).toEqual({ enabled: false, source: 'env', apiKeyHint: null, speaker: 'priya' });
   });
 });
 

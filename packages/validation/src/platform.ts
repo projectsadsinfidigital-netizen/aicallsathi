@@ -1,4 +1,4 @@
-import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES, SUPPORT_STATUSES } from '@voxlead/shared-types';
+import { SARVAM_SPEAKERS, SUPPORT_CATEGORIES, SUPPORT_PRIORITIES, SUPPORT_STATUSES } from '@voxlead/shared-types';
 import { z } from 'zod';
 import { normalizeIndianMobile } from './demo-call.js';
 
@@ -74,6 +74,20 @@ export const demoTestersSettingSchema = z.object({
 });
 
 const emptyToUndef = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
+/** Sarvam voice for the demo call. Omit apiKey to keep the stored one. */
+export const demoVoiceSettingSchema = z.object({
+  enabled: z.boolean(),
+  apiKey: z.preprocess(emptyToUndef, z.string().trim().min(8).max(200).optional()),
+  speaker: z.enum(SARVAM_SPEAKERS),
+});
+
+/** Plays a short sample with the saved key (or the one typed, before saving). */
+export const demoVoiceTestSchema = z.object({
+  speaker: z.enum(SARVAM_SPEAKERS),
+  language: z.enum(['en-IN', 'hi-IN', 'hinglish', 'mr-IN', 'gu-IN', 'bn-IN', 'ta-IN', 'te-IN', 'kn-IN', 'ml-IN']).default('hi-IN'),
+  apiKey: z.preprocess(emptyToUndef, z.string().trim().min(8).max(200).optional()),
+});
+
 export const demoCallSettingSchema = z.object({
   mode: z.enum(['simulated', 'live']),
   accountSid: z.preprocess(emptyToUndef, z.string().trim().regex(/^AC[0-9a-fA-F]{32}$/, 'Account SID starts with AC and has 34 characters').optional()),

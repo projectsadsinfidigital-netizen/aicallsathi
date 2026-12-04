@@ -8,6 +8,7 @@ import { withServiceContext, type Queryable } from '@voxlead/database';
 import { DEMO_LANGUAGE_INFO, DEMO_LANGUAGES, type AdminDemoCallDTO, type DemoCallConfigDTO, type DemoCallStartedDTO, type DemoCallStatusDTO, type DemoLanguage } from '@voxlead/shared-types';
 import { demoCallStartSchema, demoCallTokenSchema, demoCallVerifySchema } from '@voxlead/validation';
 import { timingSafeEqual } from 'node:crypto';
+import { isProduction, type ApiConfig } from '../config.js';
 import { HttpError, messageFor } from '../http/errors.js';
 import { defineRoute, type HandlerContext } from '../http/route.js';
 import { createTwilioCall } from '../voice/twilio.js';
@@ -29,6 +30,15 @@ async function loadRequest(tx: Queryable, id: string, token: string, lock = fals
   const r = (await tx.query<Row>(`select * from public.demo_call_requests where id = $1 ${lock ? 'for update' : ''}`, [id])).rows[0];
   if (!r || !sameHash(r.token_hash, sha256(token))) throw fail(404, 'DEMO_NOT_FOUND');
   return r;
+}
+
+/** What visitors see: production never offers the simulated (on-screen code) demo. */
+function publicMode(config: ApiConfig): DemoCallConfigDTO['mode'] {
+  return isProduction(config) && config.demoCall.mode !== 'live' ? 'off' : config.demoCall.mode;
+}
+
+function assertAvailable(ctx: Ctx) {
+  if (publicMode(ctx.deps.config) === 'off') throw fail(503, 'DEMO_UNAVAILABLE');
 }
 
 function demoBase(ctx: Ctx) {
@@ -61,7 +71,7 @@ export const demoCallRoutes = [
     responses: { 200: 'DemoCallConfigDTO' },
     handler: async (ctx) => ({
       data: {
-        mode: ctx.deps.config.demoCall.mode,
+        mode: publicMode(ctx.deps.config),
         languages: DEMO_LANGUAGES.map((code) => ({ code, label: DEMO_LANGUAGE_INFO[code].label, native: DEMO_LANGUAGE_INFO[code].native })),
         consentText: DEMO_CONSENT_TEXT,
       } satisfies DemoCallConfigDTO,
@@ -77,6 +87,7 @@ export const demoCallRoutes = [
     body: demoCallStartSchema,
     responses: { 201: 'DemoCallStartedDTO', 429: 'Limit reached' },
     handler: async (ctx) => {
+      assertAvailable(ctx);
       const b = ctx.body;
       const cfg = ctx.deps.config.demoCall;
       // Bots fill the hidden field: answer like a success and do nothing.
@@ -134,6 +145,7 @@ export const demoCallRoutes = [
     body: demoCallVerifySchema,
     responses: { 200: 'DemoCallStatusDTO' },
     handler: async (ctx) => {
+      assertAvailable(ctx);
       const cfg = ctx.deps.config.demoCall;
       const fetchImpl = ctx.deps.providerFetch ?? fetch;
       // 1) Validate the code (attempts and expiry are enforced under a row lock).
@@ -178,6 +190,7 @@ export const demoCallRoutes = [
     body: demoCallTokenSchema,
     responses: { 200: 'DemoCallStartedDTO' },
     handler: async (ctx) => {
+      assertAvailable(ctx);
       const cfg = ctx.deps.config.demoCall;
       const otp = cfg.mode === 'simulated' ? newOtp() : null;
       const r = await svc(ctx, async (tx) => {

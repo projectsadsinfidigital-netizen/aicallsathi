@@ -6,19 +6,19 @@
  * The Twilio auth token is stored encrypted and never returned.
  */
 import { withServiceContext, type Database, type Queryable } from '@voxlead/database';
-import type { PlatformSettingsDTO } from '@voxlead/shared-types';
-import type { ApiConfig, DemoCallConfig } from '../config.js';
+import { SARVAM_DEFAULT_SPEAKER, type PlatformSettingsDTO } from '@voxlead/shared-types';
+import { isProduction, type ApiConfig, type DemoCallConfig } from '../config.js';
 import { decryptCredentials, encryptCredentials, maskSecret, type EncryptedBlob } from '../integrations/crypto.js';
 
 type Row = { key: string; value: Record<string, any>; secret: EncryptedBlob | null; updated_at: string };
-type Baseline = { integrationMode: ApiConfig['integrationMode']; publicApiUrl?: string; demoCall: DemoCallConfig };
+type Baseline = { integrationMode: ApiConfig['integrationMode']; publicApiUrl?: string; demoCall: DemoCallConfig; sarvam?: ApiConfig['sarvam'] };
 
 /** The .env values, captured once per config object before any override. */
 const baselines = new WeakMap<ApiConfig, Baseline>();
 function baseline(config: ApiConfig): Baseline {
   let b = baselines.get(config);
   if (!b) {
-    b = { integrationMode: config.integrationMode, publicApiUrl: config.voice.publicApiUrl, demoCall: { ...config.demoCall, twilio: config.demoCall.twilio && { ...config.demoCall.twilio } } };
+    b = { integrationMode: config.integrationMode, publicApiUrl: config.voice.publicApiUrl, demoCall: { ...config.demoCall, twilio: config.demoCall.twilio && { ...config.demoCall.twilio } }, sarvam: config.sarvam && { ...config.sarvam } };
     baselines.set(config, b);
   }
   return b;
@@ -42,12 +42,43 @@ function demoFromRow(config: ApiConfig, row: Row | undefined) {
   return { mode: row.value.mode as 'simulated' | 'live', accountSid: row.value.accountSid as string | undefined, fromNumber: row.value.fromNumber as string | undefined, verifyServiceSid: row.value.verifyServiceSid as string | undefined, authToken };
 }
 
+const AAD_VOICE = 'demo-voice';
+
+/** The admin row for the demo voice, with the Sarvam key decrypted when possible. */
+function voiceFromRow(config: ApiConfig, row: Row | undefined) {
+  if (!row) return null;
+  let apiKey: string | undefined;
+  if (row.secret && config.credentialsKeyring) {
+    try {
+      apiKey = decryptCredentials(row.secret, config.credentialsKeyring, AAD_ORG, AAD_VOICE).apiKey;
+    } catch {
+      apiKey = undefined;
+    }
+  }
+  return { enabled: !!row.value.enabled, speaker: (row.value.speaker as string | undefined) ?? SARVAM_DEFAULT_SPEAKER, apiKey, hasSecret: !!row.secret };
+}
+
+export function encryptVoiceKey(config: ApiConfig, apiKey: string): EncryptedBlob {
+  if (!config.credentialsKeyring) throw new Error('no keyring');
+  return encryptCredentials({ apiKey }, config.credentialsKeyring, AAD_ORG, AAD_VOICE);
+}
+
+/** The Sarvam key to use now: admin row first, then .env. */
+export function currentVoiceKey(config: ApiConfig, rows: Row[]): string | undefined {
+  return voiceFromRow(config, rows.find((r) => r.key === 'demo_voice'))?.apiKey ?? baseline(config).sarvam?.apiKey;
+}
+
 /** Applies stored settings on top of the .env baseline (in place). Returns warnings. */
 export function applySettings(config: ApiConfig, rows: Row[]): string[] {
   const b = baseline(config);
   const by = new Map(rows.map((r) => [r.key, r]));
   const warnings: string[] = [];
-  config.integrationMode = (by.get('integration_mode')?.value.mode as ApiConfig['integrationMode']) ?? b.integrationMode;
+  let mode = (by.get('integration_mode')?.value.mode as ApiConfig['integrationMode']) ?? b.integrationMode;
+  if (mode === 'mock' && isProduction(config)) {
+    warnings.push('Integration mode "mock" is stored but not allowed in production; using the .env value.');
+    mode = b.integrationMode;
+  }
+  config.integrationMode = mode;
   config.voice.publicApiUrl = (by.get('public_api_url')?.value.url as string | undefined) ?? b.publicApiUrl;
   const d = demoFromRow(config, by.get('demo_call'));
   if (!d) config.demoCall = b.demoCall;
@@ -64,6 +95,14 @@ export function applySettings(config: ApiConfig, rows: Row[]): string[] {
     ...config.demoCall,
     testers: t ? { numbers: (t.numbers as string[]) ?? [], ignoreHours: !!t.ignoreHours, skipDailyLimits: !!t.skipDailyLimits } : undefined,
   };
+  const v = voiceFromRow(config, by.get('demo_voice'));
+  if (!v) config.sarvam = b.sarvam;
+  else {
+    // A row without its own key reuses the .env key.
+    const apiKey = v.apiKey ?? b.sarvam?.apiKey;
+    if (v.enabled && !apiKey) warnings.push('Demo voice (Sarvam) is on but has no usable API key; using Twilio voices.');
+    config.sarvam = v.enabled && apiKey ? { apiKey, speaker: v.speaker } : undefined;
+  }
   return warnings;
 }
 
@@ -90,6 +129,7 @@ export function settingsView(config: ApiConfig, rows: Row[]): PlatformSettingsDT
   const tokenHint = d ? (d.authToken ? maskSecret(d.authToken) : by.get('demo_call')?.secret ? '•••• (cannot decrypt)' : null) : b.demoCall.twilio ? maskSecret(b.demoCall.twilio.authToken) : null;
   const latest = rows.map((r) => r.updated_at).sort().at(-1);
   return {
+    production: isProduction(config),
     encryptionReady: !!config.credentialsKeyring,
     integrationMode: { value: config.integrationMode, source: by.has('integration_mode') ? 'admin' : 'env', envDefault: b.integrationMode },
     publicApiUrl: { value: config.voice.publicApiUrl ?? null, source: by.has('public_api_url') ? 'admin' : 'env', envDefault: b.publicApiUrl ?? null },
@@ -115,6 +155,17 @@ export function settingsView(config: ApiConfig, rows: Row[]): PlatformSettingsDT
     demoTesters: (() => {
       const t = by.get('demo_testers')?.value;
       return { numbers: (t?.numbers as string[]) ?? [], ignoreHours: !!t?.ignoreHours, skipDailyLimits: !!t?.skipDailyLimits };
+    })(),
+    demoVoice: (() => {
+      const v = voiceFromRow(config, by.get('demo_voice'));
+      const key = v?.apiKey ?? b.sarvam?.apiKey;
+      const hint = key ? maskSecret(key) : v?.hasSecret ? '•••• (cannot decrypt)' : null;
+      return {
+        enabled: !!config.sarvam,
+        source: v ? ('admin' as const) : ('env' as const),
+        apiKeyHint: hint,
+        speaker: v?.speaker ?? b.sarvam?.speaker ?? SARVAM_DEFAULT_SPEAKER,
+      };
     })(),
     updatedAt: latest ? new Date(latest).toISOString() : null,
   };

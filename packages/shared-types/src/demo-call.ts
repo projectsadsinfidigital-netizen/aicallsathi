@@ -168,7 +168,8 @@ export function demoConversation(lang: DemoLanguage, name: string): Array<{ who:
 export type DemoCallStatus = 'otp_sent' | 'verified' | 'calling' | 'in_progress' | 'completed' | 'failed' | 'simulated';
 
 export interface DemoCallConfigDTO {
-  mode: 'simulated' | 'live';
+  /** off = production server whose live demo line is not set up yet (no simulated demo in production). */
+  mode: 'simulated' | 'live' | 'off';
   languages: Array<Pick<DemoLanguageInfo, 'code' | 'label' | 'native'>>;
   consentText: string;
 }

@@ -6,8 +6,11 @@ const env = z
   .object({
     VOICE_SERVICE_PORT: z.coerce.number().int().default(4100),
     LOG_LEVEL: z.string().default('info'),
-    VOXLEAD_INTEGRATION_MODE: z.enum(['mock', 'sandbox', 'live']).default('mock'),
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    VOXLEAD_INTEGRATION_MODE: z.enum(['mock', 'sandbox', 'live']).optional(),
   })
+  .transform((e) => ({ ...e, VOXLEAD_INTEGRATION_MODE: e.VOXLEAD_INTEGRATION_MODE ?? (e.NODE_ENV === 'production' ? 'live' : 'mock') }))
+  .refine((e) => !(e.NODE_ENV === 'production' && e.VOXLEAD_INTEGRATION_MODE === 'mock'), 'VOXLEAD_INTEGRATION_MODE=mock is not allowed in production')
   .parse(process.env);
 
 const logger = pino({ level: env.LOG_LEVEL });

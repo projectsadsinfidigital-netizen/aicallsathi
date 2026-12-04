@@ -1,12 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DemoCallTestResultDTO, PlatformSettingsDTO } from '@voxlead/shared-types';
-import { AlertTriangle, CheckCircle2, Globe, KeyRound, PhoneCall, ShieldAlert, Smartphone, XCircle } from 'lucide-react';
+import {
+  DEMO_LANGUAGE_INFO,
+  SARVAM_FEMALE_SPEAKERS,
+  SARVAM_OTHER_SPEAKERS,
+  type DemoCallTestResultDTO,
+  type DemoLanguage,
+  type DemoVoiceTestResultDTO,
+  type PlatformSettingsDTO,
+} from '@voxlead/shared-types';
+import { AlertTriangle, AudioLines, CheckCircle2, Globe, KeyRound, PhoneCall, Play, ShieldAlert, Smartphone, XCircle } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/app/AppShell';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
-import { Alert, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Skeleton } from '@/components/ui/primitives';
+import { Alert, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, NativeSelect, Skeleton } from '@/components/ui/primitives';
 import { ErrorState } from '@/components/ui/states';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -34,7 +42,7 @@ function useSave<T>(path: string, method: 'put' | 'delete' = 'put') {
 const MODES: Array<{ value: Mode; title: string; body: string }> = [
   { value: 'mock', title: 'Simulator only', body: 'Customers can only use the built-in simulator. No real calls, messages or charges.' },
   { value: 'sandbox', title: 'Sandbox / trial', body: 'Customers can connect test or trial provider accounts (e.g. a Twilio trial) and make real test calls.' },
-  { value: 'live', title: 'Live', body: 'Customers can connect live provider accounts. Real customers, real charges on their own accounts.' },
+  { value: 'live', title: 'Live', body: 'Customers can connect live provider accounts. Real customers, real charges on their own accounts. The simulator is turned off.' },
 ];
 
 function IntegrationModeCard({ s }: { s: PlatformSettingsDTO }) {
@@ -53,8 +61,9 @@ function IntegrationModeCard({ s }: { s: PlatformSettingsDTO }) {
       </CardHeader>
       <CardContent className="space-y-3">
         {save.error && <Alert variant="destructive" title={errorMessage(save.error)} />}
-        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Integration environment">
-          {MODES.map((m) => (
+        {s.production && <p className="text-xs text-muted-foreground">Production server: the simulator is off. Customers connect their own provider accounts.</p>}
+        <div className={cn('grid gap-2', s.production ? 'sm:grid-cols-2' : 'sm:grid-cols-3')} role="radiogroup" aria-label="Integration environment">
+          {MODES.filter((m) => !(s.production && m.value === 'mock')).map((m) => (
             <button
               key={m.value}
               type="button"
@@ -163,7 +172,7 @@ function DemoCallCard({ s }: { s: PlatformSettingsDTO }) {
           <CardDescription>VoxLead’s <strong>own</strong> Twilio account, used only for “Get a free demo call” on the website. Never a customer’s account.</CardDescription>
         </div>
         <div className="flex gap-1">
-          <Badge variant={d.mode === 'live' ? 'destructive' : 'secondary'}>{d.mode === 'live' ? 'Live calls' : 'Preview (in browser)'}</Badge>
+          <Badge variant={d.mode === 'live' ? 'destructive' : 'secondary'}>{d.mode === 'live' ? 'Live calls' : s.production ? 'Off' : 'Preview (in browser)'}</Badge>
           <Source source={d.source} />
         </div>
       </CardHeader>
@@ -193,7 +202,7 @@ function DemoCallCard({ s }: { s: PlatformSettingsDTO }) {
           </div>
           <div className="flex gap-2">
             <Button variant="outline" loading={save.isPending && save.variables && (save.variables as { mode: string }).mode === 'simulated'} onClick={() => save.mutate(body('simulated'), onSaved)}>
-              Save (preview mode)
+              {s.production ? 'Save (demo off)' : 'Save (preview mode)'}
             </Button>
             <Button variant="destructive" loading={save.isPending && save.variables && (save.variables as { mode: string }).mode === 'live'} onClick={() => save.mutate(body('live'), onSaved)}>
               Save & turn on live calls
@@ -203,6 +212,80 @@ function DemoCallCard({ s }: { s: PlatformSettingsDTO }) {
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <KeyRound className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           Save first, then “Test connection” (it checks the account, Verify service and number — no call, no SMS). Live calls also need the Public API URL above, and only go out 9 am – 9 pm IST.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ demo-call voice (Sarvam)
+const SAMPLE_LANGS: Array<{ code: DemoLanguage; label: string }> = (Object.keys(DEMO_LANGUAGE_INFO) as DemoLanguage[]).map((code) => ({ code, label: DEMO_LANGUAGE_INFO[code].label }));
+const cap = (n: string) => n[0]!.toUpperCase() + n.slice(1);
+
+function DemoVoiceCard({ s }: { s: PlatformSettingsDTO }) {
+  const v = s.demoVoice;
+  const save = useSave<object>('/admin/settings/demo-voice');
+  const clear = useSave<void>('/admin/settings/demo-voice', 'delete');
+  const [f, setF] = React.useState({ apiKey: '', speaker: v.speaker, language: 'hi-IN' as DemoLanguage });
+  React.useEffect(() => setF((x) => ({ ...x, apiKey: '', speaker: v.speaker })), [v.speaker, v.apiKeyHint, v.enabled]);
+  const sample = useMutation({
+    mutationFn: () => api.post<DemoVoiceTestResultDTO>('/admin/settings/demo-voice/test', { speaker: f.speaker, language: f.language, apiKey: f.apiKey || undefined }),
+    onSuccess: (r) => {
+      if (r.ok && r.audio) void new Audio(`data:audio/wav;base64,${r.audio}`).play().catch(() => toast.error('The browser blocked audio playback.'));
+    },
+  });
+  const hasKey = !!f.apiKey || !!v.apiKeyHint;
+  const body = (enabled: boolean) => ({ enabled, speaker: f.speaker, apiKey: f.apiKey || undefined });
+  return (
+    <Card>
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
+        <div>
+          <CardTitle className="flex items-center gap-2"><AudioLines className="size-5 text-violet-500" aria-hidden /> Demo-call voice (Sarvam AI)</CardTitle>
+          <CardDescription>Natural Indian-language voices for the live demo call, from VoxLead’s <strong>own</strong> Sarvam account. If Sarvam fails, the call uses Twilio’s voice.</CardDescription>
+        </div>
+        <div className="flex gap-1">
+          <Badge variant={v.enabled ? 'success' : 'secondary'}>{v.enabled ? 'Sarvam on' : 'Twilio voice'}</Badge>
+          <Source source={v.source} />
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {!s.encryptionReady && <Alert variant="warning" title="CREDENTIALS_ENCRYPTION_KEY is not set on the server, so the API key cannot be stored." />}
+        {(save.error || clear.error) && <Alert variant="destructive" title={errorMessage(save.error ?? clear.error)} />}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField id="dv-key" label="Sarvam API key" description={v.apiKeyHint ? `Saved (${v.apiKeyHint}). Leave empty to keep it.` : 'From dashboard.sarvam.ai. Stored encrypted. Never shown again.'}>
+            <Input type="password" placeholder={v.apiKeyHint ?? 'sk_…'} value={f.apiKey} onChange={(e) => setF({ ...f, apiKey: e.target.value.trim() })} autoComplete="new-password" />
+          </FormField>
+          <FormField id="dv-speaker" label="Voice">
+            <NativeSelect value={f.speaker} onChange={(e) => setF({ ...f, speaker: e.target.value })}>
+              <optgroup label="Female voices">{SARVAM_FEMALE_SPEAKERS.map((n) => <option key={n} value={n}>{cap(n)}</option>)}</optgroup>
+              <optgroup label="More voices">{SARVAM_OTHER_SPEAKERS.map((n) => <option key={n} value={n}>{cap(n)}</option>)}</optgroup>
+            </NativeSelect>
+          </FormField>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <FormField id="dv-lang" label="Sample language">
+            <NativeSelect className="w-44" value={f.language} onChange={(e) => setF({ ...f, language: e.target.value as DemoLanguage })}>
+              {SAMPLE_LANGS.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+            </NativeSelect>
+          </FormField>
+          <Button variant="outline" loading={sample.isPending} disabled={!hasKey} onClick={() => sample.mutate()}><Play className="size-4" aria-hidden /> Play sample</Button>
+        </div>
+        {sample.data && !sample.data.ok && <Alert variant="destructive" title={`Sarvam: ${sample.data.error ?? 'failed'}`} />}
+        {sample.error && <Alert variant="destructive" title={errorMessage(sample.error)} />}
+        <div className="flex flex-wrap justify-between gap-2">
+          <div>{v.source === 'admin' && <Button variant="ghost" loading={clear.isPending} onClick={() => clear.mutate()}>Use .env</Button>}</div>
+          <div className="flex gap-2">
+            <Button variant="outline" loading={save.isPending && (save.variables as { enabled: boolean } | undefined)?.enabled === false} onClick={() => save.mutate(body(false))}>
+              Save & use Twilio voice
+            </Button>
+            <Button disabled={!hasKey} loading={save.isPending && (save.variables as { enabled: boolean } | undefined)?.enabled === true} onClick={() => save.mutate(body(true))}>
+              Save & use Sarvam voice
+            </Button>
+          </div>
+        </div>
+        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <KeyRound className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          Used only for the landing-page demo call, never for customers. Each sample and call uses a little Sarvam credit.
         </p>
       </CardContent>
     </Card>
@@ -263,6 +346,7 @@ export function AdminSettingsPage() {
       <IntegrationModeCard s={s} />
       <PublicUrlCard s={s} />
       <DemoCallCard s={s} />
+      <DemoVoiceCard s={s} />
       <DemoTestersCard s={s} />
     </div>
   );

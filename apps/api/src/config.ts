@@ -19,8 +19,11 @@ const envSchema = z.object({
   API_HOST: z.string().default('0.0.0.0'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 
-  /** Integration environment. Defaults to mock; never switched automatically. */
-  VOXLEAD_INTEGRATION_MODE: z.enum(INTEGRATION_ENVIRONMENTS).default('mock'),
+  /**
+   * Integration environment. Development/test default to mock; production defaults to
+   * live and never allows mock (see assertProduction). Never switched automatically.
+   */
+  VOXLEAD_INTEGRATION_MODE: z.enum(INTEGRATION_ENVIRONMENTS).optional(),
 
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DATABASE_SSL: booleanish,
@@ -51,7 +54,7 @@ const envSchema = z.object({
    * merchant accounts — never customer provider usage). Defaults to mock and is
    * never switched automatically.
    */
-  BILLING_MODE: z.enum(BILLING_MODES).default('mock'),
+  BILLING_MODE: z.enum(BILLING_MODES).optional(),
   BILLING_GRACE_DAYS: z.coerce.number().int().min(0).max(30).default(7),
   BILLING_ALLOW_PAUSE: booleanish,
   RAZORPAY_KEY_ID: optionalSecret,
@@ -129,7 +132,7 @@ export interface BillingConfig {
  * incomplete credentials are simply unavailable (checkout returns 503).
  */
 export function resolveBillingConfig(e: z.infer<typeof envSchema>): BillingConfig {
-  const mode = e.BILLING_MODE;
+  const mode = e.BILLING_MODE ?? (e.NODE_ENV === 'production' ? 'live' : 'mock');
   const config: BillingConfig = { mode, graceDays: e.BILLING_GRACE_DAYS, allowPause: e.BILLING_ALLOW_PAUSE };
   if (mode === 'mock') return config;
 
@@ -172,6 +175,11 @@ export interface ApiConfig {
   sarvam?: { apiKey: string; speaker?: string };
 }
 
+/** Production: no simulators anywhere (mock accounts, simulated demo calls, mock billing). */
+export function isProduction(config: Pick<ApiConfig, 'nodeEnv'>): boolean {
+  return config.nodeEnv === 'production';
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
@@ -179,13 +187,24 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     throw new Error(`Invalid API environment configuration:\n${issues}\nSee .env.example.`);
   }
   const e = parsed.data;
+  const production = e.NODE_ENV === 'production';
+  const integrationMode = e.VOXLEAD_INTEGRATION_MODE ?? (production ? 'live' : 'mock');
+  if (production) {
+    // Production never runs simulators: customers connect their own provider accounts.
+    const bad = [
+      integrationMode === 'mock' && 'VOXLEAD_INTEGRATION_MODE=mock is not allowed in production (use live, or sandbox for a staging server).',
+      e.BILLING_MODE === 'mock' && 'BILLING_MODE=mock is not allowed in production (use live, or sandbox for a staging server).',
+      !e.CREDENTIALS_ENCRYPTION_KEY && 'CREDENTIALS_ENCRYPTION_KEY is required in production (encrypts provider credentials).',
+    ].filter(Boolean);
+    if (bad.length) throw new Error(`Invalid production configuration:\n  - ${bad.join('\n  - ')}\nSee .env.example.`);
+  }
   const supabaseUrl = e.SUPABASE_URL.replace(/\/+$/, '');
   return {
     nodeEnv: e.NODE_ENV,
     port: e.API_PORT,
     host: e.API_HOST,
     logLevel: e.LOG_LEVEL,
-    integrationMode: e.VOXLEAD_INTEGRATION_MODE,
+    integrationMode,
     database: {
       url: e.DATABASE_URL,
       ssl: e.DATABASE_SSL,

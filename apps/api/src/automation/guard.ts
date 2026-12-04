@@ -79,7 +79,7 @@ export async function checkVoiceCommunication(tx: Queryable, config: ApiConfig, 
   const featureOk = ent.hasAccess && ent.features.ai_agent_basic && (!input.extraFeature || ent.features[input.extraFeature]);
   add('subscription_entitlements', !!featureOk, featureOk ? undefined : 'The plan does not include this');
 
-  const accOk = !!acc && acc.status === 'connected' && allowedEnvironments(config.integrationMode).includes(acc.environment);
+  const accOk = !!acc && acc.status === 'connected' && allowedEnvironments(config).includes(acc.environment);
   add('provider_account_status', accOk, accOk ? undefined : 'Provider account is not connected or not allowed on this server');
 
   const active = (await tx.query<{ n: number }>(`select count(*)::int n from public.calls where organization_id = $1 and status in ('queued','initiated','ringing','in_progress')`, [input.orgId])).rows[0]!.n;
@@ -166,7 +166,7 @@ export async function checkMessageCommunication(tx: Queryable, config: ApiConfig
   const featureOk = !!(ent.hasAccess && ent.features[feature]);
   add('subscription_entitlements', featureOk, featureOk ? undefined : 'The plan does not include this');
 
-  const accOk = !!acc && acc.status === 'connected' && allowedEnvironments(config.integrationMode).includes(acc.environment);
+  const accOk = !!acc && acc.status === 'connected' && allowedEnvironments(config).includes(acc.environment);
   add('provider_account_status', accOk, accOk ? undefined : 'Provider account is not connected or not allowed on this server');
 
   const reasons = checks.filter((c) => !c.ok).map((c) => c.detail ?? c.name);

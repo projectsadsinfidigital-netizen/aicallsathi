@@ -1,6 +1,7 @@
 import type { Queryable } from '@voxlead/database';
 import { contactDisplayName, type CallDTO, type CallPageDTO, type CallSummaryDTO } from '@voxlead/shared-types';
 import { callListQuerySchema, setInboundAgentSchema, simulateEndSchema, simulateSpeechSchema, startCallSchema } from '@voxlead/validation';
+import { isProduction } from '../config.js';
 import { HttpError, messageFor } from '../http/errors.js';
 import { defineRoute, type HandlerContext } from '../http/route.js';
 import type { VoiceService } from '../voice/service.js';
@@ -70,6 +71,7 @@ async function getCall(tx: Queryable, orgId: string, id: string): Promise<CallDT
 
 /** Loads a simulator call the user can see (RLS), checking it is still running. */
 async function visibleMockCall(ctx: HandlerContext<unknown, unknown>, id: string) {
+  if (isProduction(ctx.deps.config)) throw fail(403, 'SIMULATOR_NOT_ALLOWED_IN_PRODUCTION');
   const call = await ctx.asUser((tx) => getCall(tx, ctx.org.id, id));
   if (call.provider !== 'mock') throw fail(409, 'SIMULATOR_ONLY');
   return call;

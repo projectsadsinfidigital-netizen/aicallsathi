@@ -80,7 +80,7 @@ export class VoiceService {
     const prepared = await this.tx(actor.meta, actor.userId, async (tx) => {
       const acc = (await tx.query<Row>(`select * from public.provider_accounts where id = $1 and organization_id = $2`, [input.providerAccountId, actor.orgId])).rows[0];
       if (!acc || acc.status !== 'connected') throw fail(409, 'INTEGRATION_NOT_CONNECTED');
-      if (!allowedEnvironments(this.d.config.integrationMode).includes(acc.environment)) throw fail(403, 'ENVIRONMENT_NOT_ALLOWED');
+      if (!allowedEnvironments(this.d.config).includes(acc.environment)) throw fail(403, 'ENVIRONMENT_NOT_ALLOWED');
       if (!CALLING_PROVIDERS.includes(acc.provider)) throw fail(422, 'PROVIDER_CALLING_NOT_AVAILABLE');
       if (!(CALL_LANGUAGES_BY_PROVIDER[acc.provider] ?? []).includes(config.language)) throw fail(422, 'LANGUAGE_NOT_SUPPORTED_BY_PROVIDER', { language: config.language });
       const num = (await tx.query<Row>(`select * from public.phone_numbers where id = $1 and provider_account_id = $2 and status = 'active' and voice_enabled`, [input.fromNumberId, acc.id])).rows[0];

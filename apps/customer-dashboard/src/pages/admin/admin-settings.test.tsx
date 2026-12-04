@@ -8,11 +8,13 @@ import { AdminSettingsPage } from './AdminSettings';
 
 const SID = `AC${'1'.repeat(32)}`;
 const settings: PlatformSettingsDTO = {
+  production: false,
   encryptionReady: true,
   integrationMode: { value: 'mock', source: 'env', envDefault: 'mock' },
   publicApiUrl: { value: null, source: 'env', envDefault: null },
   demoCall: { mode: 'simulated', source: 'admin', accountSid: SID, authTokenHint: '••••9z8y', fromNumber: '+14155550100', verifyServiceSid: null, complete: false },
   demoTesters: { numbers: [], ignoreHours: false, skipDailyLimits: false },
+  demoVoice: { enabled: false, source: 'env', apiKeyHint: null, speaker: 'priya' },
   updatedAt: null,
 };
 const sent: Array<{ method: string; path: string; body: unknown }> = [];
@@ -26,6 +28,7 @@ beforeEach(() => {
     const json = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     if (init?.method && init.method !== 'GET') {
       sent.push({ method: init.method, path, body: JSON.parse(String(init.body ?? '{}')) });
+      if (path === '/admin/settings/demo-voice/test') return json({ ok: false, error: 'Invalid API key' });
       if (path === '/admin/settings/demo-call/test') return json({ account: { ok: true, name: 'VoxLead', type: 'Trial', status: 'active' }, verify: { ok: false, error: 'Verify Service SID not set' }, fromNumber: { ok: true } });
       return json(settings);
     }
@@ -66,5 +69,20 @@ describe('AdminSettingsPage', { timeout: 30_000 }, () => {
     await userEvent.click(screen.getByRole('button', { name: 'Test connection' }));
     expect(await screen.findByText(/VoxLead \(Trial, active\)/)).toBeInTheDocument();
     expect(screen.getByText(/Verify Service SID not set/)).toBeInTheDocument();
+  });
+
+  it('demo voice: needs a key to turn Sarvam on, sends the chosen voice, shows sample errors', async () => {
+    render();
+    const on = await screen.findByRole('button', { name: 'Save & use Sarvam voice' });
+    expect(on).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Play sample/ })).toBeDisabled();
+    expect(screen.getByLabelText('Voice')).toHaveValue('priya');
+    await userEvent.selectOptions(screen.getByLabelText('Voice'), 'neha');
+    await userEvent.type(screen.getByLabelText('Sarvam API key'), 'sk_typed_key_9999');
+    await userEvent.click(screen.getByRole('button', { name: /Play sample/ }));
+    expect(await screen.findByText('Sarvam: Invalid API key')).toBeInTheDocument();
+    expect(sent.at(-1)).toEqual({ method: 'POST', path: '/admin/settings/demo-voice/test', body: { speaker: 'neha', language: 'hi-IN', apiKey: 'sk_typed_key_9999' } });
+    await userEvent.click(on);
+    await vi.waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '/admin/settings/demo-voice', body: { enabled: true, speaker: 'neha', apiKey: 'sk_typed_key_9999' } }));
   });
 });

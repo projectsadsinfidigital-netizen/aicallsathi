@@ -4,6 +4,7 @@
  * fetch it with <Play>. Any failure returns undefined and the caller falls back to <Say>.
  */
 import { randomBytes } from 'node:crypto';
+import { SARVAM_DEFAULT_SPEAKER } from '@voxlead/shared-types';
 
 const SARVAM_TTS_URL = 'https://api.sarvam.ai/text-to-speech';
 const TTL_MS = 10 * 60_000;
@@ -14,10 +15,8 @@ export function sarvamLanguage(lang: string): string {
   return lang === 'hinglish' ? 'hi-IN' : lang;
 }
 
-/** Default Bulbul v3 voice (female). Others: neha, pooja, simran, kavya, ishita, shreya, ritu… */
-export const SARVAM_DEFAULT_SPEAKER = 'priya';
-
-export async function sarvamTts(fetchImpl: typeof fetch, apiKey: string, text: string, lang: string, speaker = SARVAM_DEFAULT_SPEAKER): Promise<Buffer | undefined> {
+/** One TTS request: the WAV audio, or Sarvam's error message (shown in the admin panel). */
+export async function sarvamSpeak(fetchImpl: typeof fetch, apiKey: string, text: string, lang: string, speaker = SARVAM_DEFAULT_SPEAKER): Promise<{ audio: Buffer } | { error: string }> {
   try {
     const res = await fetchImpl(SARVAM_TTS_URL, {
       method: 'POST',
@@ -26,13 +25,18 @@ export async function sarvamTts(fetchImpl: typeof fetch, apiKey: string, text: s
       body: JSON.stringify({ text, target_language_code: sarvamLanguage(lang), model: 'bulbul:v3', speaker, speech_sample_rate: 8000 }),
       signal: AbortSignal.timeout(8_000),
     });
-    if (!res.ok) return undefined;
-    const json = (await res.json()) as { audios?: string[] };
+    const json = (await res.json().catch(() => ({}))) as { audios?: string[]; error?: { message?: string } };
     const b64 = json.audios?.[0];
-    return b64 ? Buffer.from(b64, 'base64') : undefined;
+    if (!res.ok || !b64) return { error: String(json.error?.message ?? `Sarvam returned HTTP ${res.status}`).slice(0, 200) };
+    return { audio: Buffer.from(b64, 'base64') };
   } catch {
-    return undefined;
+    return { error: 'Sarvam could not be reached.' };
   }
+}
+
+export async function sarvamTts(fetchImpl: typeof fetch, apiKey: string, text: string, lang: string, speaker?: string): Promise<Buffer | undefined> {
+  const r = await sarvamSpeak(fetchImpl, apiKey, text, lang, speaker);
+  return 'audio' in r ? r.audio : undefined;
 }
 
 const clips = new Map<string, { audio: Buffer; expires: number }>();
