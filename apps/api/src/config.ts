@@ -82,6 +82,13 @@ const envSchema = z.object({
   DEMO_TWILIO_AUTH_TOKEN: optionalSecret,
   DEMO_TWILIO_FROM_NUMBER: z.string().regex(/^\+[1-9]\d{7,14}$/).optional().or(z.literal('').transform(() => undefined)),
   DEMO_TWILIO_VERIFY_SERVICE_SID: z.string().regex(/^VA[0-9a-fA-F]{32}$/).optional().or(z.literal('').transform(() => undefined)),
+  /**
+   * VoxLead's OWN Sarvam AI key: Indian-language voice (Bulbul TTS) for live demo calls
+   * only. Unset = Twilio's built-in voices. Never used for customer calls.
+   */
+  SARVAM_API_KEY: optionalSecret,
+  /** Bulbul v3 voice name (default: priya, female). */
+  SARVAM_SPEAKER: z.string().regex(/^[a-z]+$/).optional().or(z.literal('').transform(() => undefined)),
 });
 
 export interface DemoCallConfig {
@@ -161,6 +168,8 @@ export interface ApiConfig {
   credentialsKeyring?: Keyring;
   voice: { publicApiUrl?: string; maxActiveCallsPerOrg: number };
   demoCall: DemoCallConfig;
+  /** VoxLead's own Sarvam key (demo-call voice only). */
+  sarvam?: { apiKey: string; speaker?: string };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
@@ -201,5 +210,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     credentialsKeyring: resolveKeyring(e),
     voice: { publicApiUrl: e.PUBLIC_API_URL?.replace(/\/+$/, ''), maxActiveCallsPerOrg: e.MAX_ACTIVE_CALLS_PER_ORG },
     demoCall: resolveDemoCall(e),
+    sarvam: e.SARVAM_API_KEY ? { apiKey: e.SARVAM_API_KEY, speaker: e.SARVAM_SPEAKER } : undefined,
   };
 }

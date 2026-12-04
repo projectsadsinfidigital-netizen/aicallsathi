@@ -79,13 +79,21 @@ export const DEMO_STEPS = 4;
  * Step 0: greeting + question 1 · steps 1–2: next questions · step 3: close and hang up.
  * Each question listens for an answer (speech or keypad); silence moves on too.
  */
-export function demoTwiml(lang: DemoLanguage, name: string, step: number, nextUrl: string): string {
-  const info = DEMO_LANGUAGE_INFO[lang];
+/** The agent lines spoken at a step (step 3 = closing line). */
+export function demoLines(lang: DemoLanguage, name: string, step: number): string[] {
   const s = DEMO_SCRIPTS[lang];
-  const say = (t: string) => `<Say voice="${xmlEscape(info.twilioVoice)}" language="${xmlEscape(info.speechLang)}">${xmlEscape(t)}</Say>`;
+  if (step >= 3) return [s.close];
+  return step === 0 ? [s.greet.replace('{name}', name.trim()).replace(/\s+!/, '!'), s.q1] : step === 1 ? [s.q2] : [s.q3];
+}
+
+/** `audioUrls[i]` (Sarvam clip) replaces Twilio's voice for line i when present. */
+export function demoTwiml(lang: DemoLanguage, name: string, step: number, nextUrl: string, audioUrls: (string | undefined)[] = []): string {
+  const info = DEMO_LANGUAGE_INFO[lang];
+  const speak = (t: string, i: number) =>
+    audioUrls[i] ? `<Play>${xmlEscape(audioUrls[i])}</Play>` : `<Say voice="${xmlEscape(info.twilioVoice)}" language="${xmlEscape(info.speechLang)}">${xmlEscape(t)}</Say>`;
   const head = '<?xml version="1.0" encoding="UTF-8"?><Response>';
-  if (step >= 3) return `${head}${say(s.close)}<Hangup/></Response>`;
-  const lines = step === 0 ? [s.greet.replace('{name}', name.trim()).replace(/\s+!/, '!'), s.q1] : step === 1 ? [s.q2] : [s.q3];
-  const gather = `<Gather input="speech dtmf" language="${xmlEscape(info.speechLang)}" speechTimeout="auto" timeout="5" numDigits="1" action="${xmlEscape(nextUrl)}" method="POST" actionOnEmptyResult="true">${lines.map(say).join('<Pause length="1"/>')}</Gather>`;
+  const lines = demoLines(lang, name, step);
+  if (step >= 3) return `${head}${speak(lines[0]!, 0)}<Hangup/></Response>`;
+  const gather = `<Gather input="speech dtmf" language="${xmlEscape(info.speechLang)}" speechTimeout="auto" timeout="5" numDigits="1" action="${xmlEscape(nextUrl)}" method="POST" actionOnEmptyResult="true">${lines.map(speak).join('<Pause length="1"/>')}</Gather>`;
   return `${head}${gather}<Redirect method="POST">${xmlEscape(nextUrl)}</Redirect></Response>`;
 }

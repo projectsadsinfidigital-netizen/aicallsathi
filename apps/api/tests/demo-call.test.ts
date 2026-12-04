@@ -120,11 +120,16 @@ describe('live mode (fake Twilio)', () => {
           body.includes('StatusCallback') || body.includes('Timeout')
             ? new Response(JSON.stringify({ code: 21236, message: 'Invalid or disallowed parameters provided - trial accounts have limited parameter access, upgrade your account to unlock full functionality' }), { status: 400 })
             : { sid: 'CA_demo_1', status: 'queued' },
+        // Sarvam voices the greeting; any other line fails (→ Twilio voice fallback).
+        'POST /text-to-speech': (body: string) =>
+          JSON.parse(body).text.includes('Meera') && JSON.parse(body).target_language_code === 'hi-IN'
+            ? { request_id: 'r1', audios: [Buffer.from('RIFF-fake-wav').toString('base64')] }
+            : new Response('{"error":{"message":"boom"}}', { status: 500 }),
       },
       calls,
     );
     ({ app, db } = await setupTestApp(
-      { voice: { publicApiUrl: PUBLIC, maxActiveCallsPerOrg: 5 }, demoCall: { mode: 'live', twilio: { accountSid: SID, authToken: TOKEN, fromNumber: '+918000000000', verifyServiceSid: VA } } },
+      { voice: { publicApiUrl: PUBLIC, maxActiveCallsPerOrg: 5 }, demoCall: { mode: 'live', twilio: { accountSid: SID, authToken: TOKEN, fromNumber: '+918000000000', verifyServiceSid: VA } }, sarvam: { apiKey: 'sarvam-test-key' } },
       { providerFetch: fake.fetch },
     ));
   });
@@ -158,10 +163,30 @@ describe('live mode (fake Twilio)', () => {
 
     // Unsigned webhooks are refused.
     expect((await request(app).post(`/api/v1/webhooks/demo-call/${requestId}/twiml?step=0`).type('form').send({})).status).toBe(403);
+    // Trial accounts send unsigned webhooks: accepted only for our account + the exact call placed.
+    const unsigned = (body: Record<string, string>) => request(app).post(`/api/v1/webhooks/demo-call/${requestId}/twiml?step=0`).type('form').send(body);
+    expect((await unsigned({ AccountSid: SID, CallSid: 'CA_other' })).status).toBe(403);
+    expect((await unsigned({ AccountSid: `AC${'d'.repeat(32)}`, CallSid: 'CA_demo_1' })).status).toBe(403);
+    // A signature that is present but wrong is never excused.
+    const badSig = await request(app).post(`/api/v1/webhooks/demo-call/${requestId}/twiml?step=0`).type('form').set('X-Twilio-Signature', 'bad').send({ AccountSid: SID, CallSid: 'CA_demo_1' });
+    expect(badSig.status).toBe(403);
+    const trial = await unsigned({ AccountSid: SID, CallSid: 'CA_demo_1' });
+    expect(trial.status).toBe(200);
+    expect(trial.text).toContain('<Gather');
     const twiml = await signedPost(`/api/v1/webhooks/demo-call/${requestId}/twiml?step=0`, { CallSid: 'CA_demo_1' });
     expect(twiml.status).toBe(200);
+    // Greeting: Sarvam clip via <Play>; question 1: Sarvam failed → Twilio's Indian voice.
+    const clipUrl = /<Play>(https:\/\/api\.demo\.test\/api\/v1\/webhooks\/demo-call\/audio\/[\w-]+\.wav)<\/Play>/.exec(twiml.text)?.[1];
+    expect(clipUrl).toBeDefined();
+    expect(twiml.text).not.toContain('नमस्ते Meera!');
     expect(twiml.text).toContain('voice="Polly.Kajal-Neural" language="hi-IN"');
-    expect(twiml.text).toContain('नमस्ते Meera!');
+    const tts = calls.find((c) => c.url === '/text-to-speech')!;
+    expect(JSON.parse(tts.body)).toMatchObject({ target_language_code: 'hi-IN', model: 'bulbul:v3', speaker: 'priya' });
+    const clip = await request(app).get(clipUrl!.slice(PUBLIC.length)).buffer(true);
+    expect(clip.status).toBe(200);
+    expect(clip.headers['content-type']).toBe('audio/wav');
+    expect(Buffer.from(clip.body).toString()).toBe('RIFF-fake-wav');
+    expect((await request(app).get('/api/v1/webhooks/demo-call/audio/not-a-clip.wav')).status).toBe(404);
     expect(twiml.text).toContain(`<Gather input="speech dtmf" language="hi-IN"`);
     expect(twiml.text).toContain(`step=1`);
     // Without Twilio status events, progress comes from the conversation itself.
