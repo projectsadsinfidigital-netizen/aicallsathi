@@ -4,12 +4,13 @@ test.describe('unauthenticated access', () => {
   test('protected routes redirect to login and keep the destination', async ({ page }) => {
     await page.goto('/o/11111111-1111-4111-8111-111111111111/team');
     await expect(page).toHaveURL(/\/login\?next=%2Fo%2F11111111-1111-4111-8111-111111111111%2Fteam$/);
-    await expect(page.getByRole('heading', { name: 'Sign in to VoxLead' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in to AI Call Sathi' })).toBeVisible();
   });
 
-  test('root redirects to login', async ({ page }) => {
+  test('root shows the landing page when signed out', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+    await expect(page.getByRole('link', { name: /sign in|log in/i }).first()).toBeVisible();
   });
 
   test('unknown routes show a not-found page', async ({ page }) => {
