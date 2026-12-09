@@ -70,10 +70,10 @@ export class RazorpayBillingProvider implements BillingProvider {
       period: price.interval === 'year' ? 'yearly' : 'monthly',
       interval: 1,
       item: {
-        name: `VoxLead ${price.planName} (${price.interval === 'year' ? 'annual' : 'monthly'})`,
+        name: `AI Call Sathi ${price.planName} (${price.interval === 'year' ? 'annual' : 'monthly'})`,
         amount: price.amountMinor,
         currency: price.currency,
-        description: `VoxLead ${price.planName} subscription`,
+        description: `AI Call Sathi ${price.planName} subscription`,
       },
       notes: { voxlead_plan_price_id: price.id, voxlead_plan: price.planKey },
     });

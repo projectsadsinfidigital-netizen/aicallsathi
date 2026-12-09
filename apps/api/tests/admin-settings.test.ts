@@ -26,8 +26,8 @@ let userT: string;
 
 beforeAll(async () => {
   const fake = fakeFetch({
-    [`GET /2010-04-01/Accounts/${SID}.json`]: { friendly_name: 'VoxLead', type: 'Trial', status: 'active' },
-    [`GET /v2/Services/${VA}`]: { friendly_name: 'VoxLead demo' },
+    [`GET /2010-04-01/Accounts/${SID}.json`]: { friendly_name: 'AI Call Sathi', type: 'Trial', status: 'active' },
+    [`GET /v2/Services/${VA}`]: { friendly_name: 'AI Call Sathi demo' },
     [`GET /2010-04-01/Accounts/${SID}/IncomingPhoneNumbers.json`]: { incoming_phone_numbers: [{ phone_number: '+14155550100' }] },
     // Sarvam: the saved key works; any other key is rejected.
     'POST /text-to-speech': (body: string) =>
@@ -100,7 +100,7 @@ describe('platform settings', () => {
 
   it('tests the Twilio connection without calling or texting anyone', async () => {
     const t = (await A().post('/admin/settings/demo-call/test')).body.data;
-    expect(t).toEqual({ account: { ok: true, name: 'VoxLead', type: 'Trial', status: 'active' }, verify: { ok: true, name: 'VoxLead demo' }, fromNumber: { ok: true, kind: 'twilio_number' } });
+    expect(t).toEqual({ account: { ok: true, name: 'AI Call Sathi', type: 'Trial', status: 'active' }, verify: { ok: true, name: 'AI Call Sathi demo' }, fromNumber: { ok: true, kind: 'twilio_number' } });
   });
 
   it('audits every change and can fall back to .env', async () => {

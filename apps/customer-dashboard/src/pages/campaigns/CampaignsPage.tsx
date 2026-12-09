@@ -183,7 +183,7 @@ export function CampaignsPage() {
           ) : !list.data ? (
             <TableSkeleton />
           ) : list.data.length === 0 ? (
-            <div className="p-6"><EmptyState icon={Megaphone} title="No campaigns yet" description="Create a draft, add leads, then start it. Use the VoxLead Simulator line to try it without real calls." /></div>
+            <div className="p-6"><EmptyState icon={Megaphone} title="No campaigns yet" description="Create a draft, add leads, then start it. Use the AI Call Sathi Simulator line to try it without real calls." /></div>
           ) : (
             <Table>
               <TableHeader>

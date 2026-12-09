@@ -60,10 +60,10 @@ export function buildOpenApiDocument(routes: RouteDef[], basePath: string) {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'VoxLead API',
+      title: 'AI Call Sathi API',
       version: '0.1.0',
       description:
-        'VoxLead customer API. Authenticate with a Supabase Auth access token: `Authorization: Bearer <token>`. ' +
+        'AI Call Sathi customer API. Authenticate with a Supabase Auth access token: `Authorization: Bearer <token>`. ' +
         'Successful responses are wrapped in `{ "data": ... }`; errors in `{ "error": { code, message, requestId } }`.',
     },
     servers: [{ url: '/' }],

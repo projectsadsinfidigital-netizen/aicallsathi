@@ -78,7 +78,7 @@ function BrowserCall({ language, name, onRestart }: { language: DemoLanguage; na
           </span>
         </div>
         <div>
-          <p className="text-lg font-semibold">Incoming call · VoxLead AI</p>
+          <p className="text-lg font-semibold">Incoming call · AI Call Sathi AI</p>
           <p className="text-sm text-muted-foreground">{DEMO_LANGUAGE_INFO[language].native} · Asha, AI voice assistant</p>
         </div>
         <div className="flex gap-4">
@@ -148,7 +148,7 @@ function LiveCall({ request, phoneMasked, onRestart }: { request: DemoCallStarte
       {failed ? (
         <Alert variant="destructive" title={q.data?.error ?? 'The call could not be completed.'} />
       ) : done ? (
-        <p className="text-lg font-semibold">Thanks for trying VoxLead! Our team will be in touch.</p>
+        <p className="text-lg font-semibold">Thanks for trying AI Call Sathi! Our team will be in touch.</p>
       ) : (
         <>
           <p className="text-lg font-semibold">{s === 'in_progress' ? 'You’re on the call' : `Calling ${phoneMasked} now…`}</p>
@@ -216,7 +216,7 @@ export function DemoCallSection() {
       <div className="rounded-3xl border bg-card/80 p-6 text-center shadow-2xl shadow-violet-500/10 sm:p-8">
         <PhoneCall className="mx-auto size-8 text-violet-500" aria-hidden />
         <h3 className="mt-3 font-semibold">Free demo calls are coming soon</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Our demo line is being set up. Sign up to try VoxLead with your own account in the meantime.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Our demo line is being set up. Sign up to try AI Call Sathi with your own account in the meantime.</p>
       </div>
     );
   }
@@ -320,7 +320,7 @@ export function DemoCallSection() {
             </div>
             {req.devCode && (
               <Alert variant="info" title={`Preview mode: your code is ${req.devCode}`}>
-                No SMS is sent while VoxLead’s calling line is in preview.{' '}
+                No SMS is sent while AI Call Sathi’s calling line is in preview.{' '}
                 <button type="button" className="font-medium underline" onClick={() => setCode(req.devCode!)}>Fill it in</button>
               </Alert>
             )}
@@ -348,7 +348,7 @@ export function DemoCallSection() {
         {step === 'call' && req && (mode === 'live' ? <LiveCall request={req} phoneMasked={req.phoneMasked} onRestart={restart} /> : <BrowserCall language={language} name={name} onRestart={restart} />)}
 
         {mode === 'simulated' && step !== 'call' && (
-          <p className="text-xs text-muted-foreground">Preview: the demo plays in your browser. Real phone calls start once VoxLead’s calling line is switched on.</p>
+          <p className="text-xs text-muted-foreground">Preview: the demo plays in your browser. Real phone calls start once AI Call Sathi’s calling line is switched on.</p>
         )}
       </div>
     </div>

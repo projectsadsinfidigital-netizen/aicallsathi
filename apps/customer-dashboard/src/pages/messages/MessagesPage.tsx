@@ -219,7 +219,7 @@ function NewMessageDialog({ orgId, onClose, initialLeadId }: { orgId: string; on
             </NativeSelect>
           </FormField>
           {senders.length === 0 ? (
-            <Alert variant="warning" title={`No connected account can send ${CHANNEL_LABELS[channel]}.`}>Connect one in Integrations (the VoxLead Simulator works for testing).</Alert>
+            <Alert variant="warning" title={`No connected account can send ${CHANNEL_LABELS[channel]}.`}>Connect one in Integrations (the AI Call Sathi Simulator works for testing).</Alert>
           ) : (
             <FormField id="nm-account" label="Send from">
               <NativeSelect value={sender?.accountId ?? ''} onChange={(e) => setAccountId(e.target.value)}>

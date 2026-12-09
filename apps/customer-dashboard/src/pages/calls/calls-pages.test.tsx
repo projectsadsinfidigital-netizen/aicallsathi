@@ -40,7 +40,7 @@ beforeEach(() => {
       if (path === '/call-1/simulate') return json({ ...call, transcript: [...call.transcript, { role: 'caller', text: body.text, at: '' }] });
     }
     if (path === '/options') {
-      return json({ agents: [{ id: 'a1', name: 'Site bot', version: 1, language: 'en-IN' }], lines: [{ accountId: 'acc', accountName: 'VoxLead Simulator', provider: 'mock', environment: 'mock', numberId: 'n1', e164: '+15550100001', friendlyName: null }] });
+      return json({ agents: [{ id: 'a1', name: 'Site bot', version: 1, language: 'en-IN' }], lines: [{ accountId: 'acc', accountName: 'AI Call Sathi Simulator', provider: 'mock', environment: 'mock', numberId: 'n1', e164: '+15550100001', friendlyName: null }] });
     }
     if (path === '/call-1') return json(call);
     return json(null);

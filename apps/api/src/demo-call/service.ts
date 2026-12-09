@@ -10,7 +10,7 @@ import type { DemoCallConfig } from '../config.js';
 import { xmlEscape } from '../voice/twilio.js';
 
 export const DEMO_CONSENT_TEXT =
-  'I agree to receive one automated AI demo call from VoxLead on this number, and to be contacted by the VoxLead team about my enquiry.';
+  'I agree to receive one automated AI demo call from AI Call Sathi on this number, and to be contacted by the AI Call Sathi team about my enquiry.';
 
 export const DEMO_LIMITS = {
   requestsPerPhonePerDay: 3,

@@ -72,9 +72,9 @@ describe('support tickets', () => {
     const mine = (await api(app, ownerT).get(`${O()}/support/tickets/${ticketId}`)).body.data;
     expect(mine.status).toBe('pending');
     expect(mine.messages).toHaveLength(2);
-    expect(mine.messages[1]).toMatchObject({ authorType: 'staff', authorName: 'VoxLead Support', internal: false });
+    expect(mine.messages[1]).toMatchObject({ authorType: 'staff', authorName: 'AI Call Sathi Support', internal: false });
     expect(JSON.stringify(mine)).not.toContain('trial Twilio account');
-    expect(mine.assignedTo).toMatchObject({ name: 'VoxLead Support' });
+    expect(mine.assignedTo).toMatchObject({ name: 'AI Call Sathi Support' });
     const theirs = (await api(app, staffT).get(`/admin/support/tickets/${ticketId}`)).body.data;
     expect(theirs.messages).toHaveLength(3);
     expect(theirs.messages[1]).toMatchObject({ internal: true, authorName: 'Nina Staff' });

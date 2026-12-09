@@ -12,7 +12,7 @@ const config = {
     { code: 'hi-IN', label: 'Hindi', native: 'हिन्दी' },
     { code: 'ta-IN', label: 'Tamil', native: 'தமிழ்' },
   ],
-  consentText: 'I agree to receive one automated AI demo call from VoxLead on this number.',
+  consentText: 'I agree to receive one automated AI demo call from AI Call Sathi on this number.',
 };
 const sent: Array<{ path: string; body: Record<string, unknown> }> = [];
 let mode = 'simulated';
@@ -65,7 +65,7 @@ describe('DemoCallSection', { timeout: 30_000 }, () => {
     expect(screen.getByText('4 attempt(s) left.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Fill it in' }));
     await userEvent.click(screen.getByRole('button', { name: /Verify & start demo/ }));
-    expect(await screen.findByText('Incoming call · VoxLead AI')).toBeInTheDocument();
+    expect(await screen.findByText('Incoming call · AI Call Sathi AI')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Accept/ }));
     expect(await screen.findByText(/नमस्ते/)).toBeInTheDocument();
   });

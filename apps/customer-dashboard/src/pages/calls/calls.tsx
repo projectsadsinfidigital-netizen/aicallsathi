@@ -63,7 +63,7 @@ export function StartCallButton({ orgId, leadId, disabled }: { orgId: string; le
           {options.data && (options.data.agents.length === 0 || options.data.lines.length === 0) && (
             <Alert variant="warning" title="Not ready to call yet">
               {options.data.agents.length === 0 ? 'Publish an agent in AI Agent Studio. ' : ''}
-              {options.data.lines.length === 0 ? 'Connect a calling line in Integrations (the VoxLead Simulator works without an account).' : ''}
+              {options.data.lines.length === 0 ? 'Connect a calling line in Integrations (the AI Call Sathi Simulator works without an account).' : ''}
             </Alert>
           )}
           <div className="grid gap-4">
@@ -183,7 +183,7 @@ export function CallsPage({ conversations = false }: { conversations?: boolean }
               <EmptyState
                 icon={conversations ? MessagesSquare : Phone}
                 title={conversations ? 'No conversations yet' : 'No calls yet'}
-                description="Open a lead and click Call. Use the VoxLead Simulator line to try it without a phone."
+                description="Open a lead and click Call. Use the AI Call Sathi Simulator line to try it without a phone."
               />
             </div>
           ) : conversations ? (

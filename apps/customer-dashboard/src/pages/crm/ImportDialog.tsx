@@ -98,7 +98,7 @@ export function ImportDialog({ orgId, config, open, onOpenChange }: { orgId: str
         <DialogHeader>
           <DialogTitle>Import leads from CSV</DialogTitle>
           <DialogDescription>
-            Match your columns to VoxLead fields. Phone numbers without a country code use your organization&apos;s country. Rows that fail are reported and skipped.
+            Match your columns to AI Call Sathi fields. Phone numbers without a country code use your organization&apos;s country. Rows that fail are reported and skipped.
           </DialogDescription>
         </DialogHeader>
 

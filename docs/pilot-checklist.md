@@ -3,9 +3,9 @@
 Superadmin → System → "Pilot readiness" checks most configuration items automatically, and the same results are logged at startup. This list adds the items code cannot check.
 
 ## 1. Infrastructure (VoxLead)
-- [ ] Production API deployed with `NODE_ENV=production`. Startup refuses mock integrations, mock billing and a missing encryption key.
+- [ ] Production API deployed with `NODE_ENV=production` (Render + Vercel on aicallsathi.com — see [deployment.md](deployment.md)). Startup refuses mock integrations, mock billing and a missing encryption key.
 - [ ] HTTPS for the API and dashboard. `TRUST_PROXY_HOPS` set to the number of proxies in front of the API.
-- [ ] `PUBLIC_API_URL` = the API's public HTTPS address (needed for provider webhooks, the website embed snippet and unsubscribe links).
+- [ ] `PUBLIC_API_URL` = `https://api.aicallsathi.com` (also check Superadmin → Platform settings, which overrides it) (needed for provider webhooks, the website embed snippet and unsubscribe links).
 - [ ] `PUBLIC_APP_URL` and `CORS_ORIGINS` = the dashboard's HTTPS address only.
 - [ ] `DATABASE_SSL=true` (with `DATABASE_SSL_CA_FILE` for Supabase).
 - [ ] `CREDENTIALS_ENCRYPTION_KEY` generated once and stored in a password manager.
@@ -19,7 +19,7 @@ Superadmin → System → "Pilot readiness" checks most configuration items auto
 ## 2. Billing (VoxLead's own Razorpay / Stripe accounts)
 - [ ] `BILLING_MODE=live` with live keys and webhook secrets, and webhooks configured at the provider.
 - [ ] One real end-to-end payment (and refund) done in live mode by staff.
-- [ ] Public plans and prices checked in Superadmin → Plans & pricing; the "Contact sales" address replaced (it's still `sales@voxlead.example`).
+- [ ] Public plans and prices checked in Superadmin → Plans & pricing; a mailbox exists for the "Contact sales" address `sales@aicallsathi.com` (no MX records on the domain yet).
 
 ## 3. Legal and compliance (owner and counsel)
 - [ ] Terms of Service and Privacy Policy published and linked from sign-up.

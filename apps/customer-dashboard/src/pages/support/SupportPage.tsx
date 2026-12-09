@@ -13,7 +13,7 @@ import { can, useCurrentMembership } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api';
 import { cn, formatDateTime } from '@/lib/utils';
 
-export const STATUS_LABELS: Record<SupportStatus, string> = { open: 'Waiting for VoxLead', pending: 'Waiting for you', resolved: 'Resolved', closed: 'Closed' };
+export const STATUS_LABELS: Record<SupportStatus, string> = { open: 'Waiting for AI Call Sathi', pending: 'Waiting for you', resolved: 'Resolved', closed: 'Closed' };
 export const CATEGORY_LABELS: Record<string, string> = { question: 'Question', bug: 'Something is broken', billing: 'Billing', integration: 'Integration', feature_request: 'Feature request', account: 'Account' };
 export const statusVariant = (s: SupportStatus) => (s === 'pending' ? 'warning' : s === 'open' ? 'default' : 'secondary');
 
@@ -49,7 +49,7 @@ function NewTicketDialog({ orgId, onClose, onCreated }: { orgId: string; onClose
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Contact VoxLead support</DialogTitle>
+          <DialogTitle>Contact AI Call Sathi support</DialogTitle>
           <DialogDescription>Never include passwords, API keys or provider credentials. Our team will never ask for them.</DialogDescription>
         </DialogHeader>
         {create.error && <Alert variant="destructive" title={errorMessage(create.error)} />}
@@ -129,7 +129,7 @@ export function SupportPage() {
     return (
       <>
         <PageHeader title="Support" />
-        <EmptyState icon={LifeBuoy} title="Support tickets are restricted" description="Ask an owner, admin or manager to contact VoxLead support." />
+        <EmptyState icon={LifeBuoy} title="Support tickets are restricted" description="Ask an owner, admin or manager to contact AI Call Sathi support." />
       </>
     );
   }
@@ -138,7 +138,7 @@ export function SupportPage() {
     <div className="space-y-4">
       <PageHeader
         title="Support"
-        description="Talk to the VoxLead team. Available even if your subscription has lapsed or your organization is suspended."
+        description="Talk to the AI Call Sathi team. Available even if your subscription has lapsed or your organization is suspended."
         actions={<Button onClick={() => setCreating(true)}><Plus aria-hidden /> New ticket</Button>}
       />
       {list.error ? (

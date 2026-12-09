@@ -144,7 +144,7 @@ function CurrentSubscriptionCard({
               ? `${formatMoney(subscription.price.amountMinor, subscription.price.currency)} per ${intervalLabel(subscription.price.interval)}${subscription.price.taxRateBps ? ' (incl. GST)' : ''}`
               : state.state === 'trialing'
                 ? 'Free trial — no payment details needed.'
-                : 'Choose a plan below to unlock VoxLead.'}
+                : 'Choose a plan below to unlock AI Call Sathi.'}
           </CardDescription>
         </div>
         {subscription?.provider && (
@@ -449,7 +449,7 @@ export function SubscriptionPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Subscription" description="Your VoxLead plan and billing cycle." />
+      <PageHeader title="Subscription" description="Your AI Call Sathi plan and billing cycle." />
 
       {state?.billingMode === 'mock' && (
         <Alert variant="warning" title="Mock billing mode — payments are simulated">
@@ -534,9 +534,9 @@ export function SubscriptionPage() {
           </div>
         )}
 
-        <Alert variant="info" title="Your subscription covers VoxLead software only">
+        <Alert variant="info" title="Your subscription covers AI Call Sathi software only">
           Calls, AI voice minutes, WhatsApp, SMS, email and other third-party usage are billed to you directly by the provider accounts you connect.
-          VoxLead never charges you for that usage, and no plan includes calling credits.
+          AI Call Sathi never charges you for that usage, and no plan includes calling credits.
         </Alert>
       </section>
 

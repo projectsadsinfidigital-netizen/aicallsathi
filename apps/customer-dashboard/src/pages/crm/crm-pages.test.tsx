@@ -109,7 +109,7 @@ describe('LeadsPage', () => {
 });
 
 describe('CSV column guessing', () => {
-  it('maps common headers to VoxLead columns', () => {
+  it('maps common headers to AI Call Sathi columns', () => {
     const targets = ['first_name', 'last_name', 'email', 'phone', 'company', 'budget_amount', 'bhk'];
     expect(guessColumn('First Name', targets)).toBe('first_name');
     expect(guessColumn('Mobile', targets)).toBe('phone');

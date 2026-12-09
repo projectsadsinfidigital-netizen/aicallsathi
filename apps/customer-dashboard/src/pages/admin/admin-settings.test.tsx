@@ -29,7 +29,7 @@ beforeEach(() => {
     if (init?.method && init.method !== 'GET') {
       sent.push({ method: init.method, path, body: JSON.parse(String(init.body ?? '{}')) });
       if (path === '/admin/settings/demo-voice/test') return json({ ok: false, error: 'Invalid API key' });
-      if (path === '/admin/settings/demo-call/test') return json({ account: { ok: true, name: 'VoxLead', type: 'Trial', status: 'active' }, verify: { ok: false, error: 'Verify Service SID not set' }, fromNumber: { ok: true } });
+      if (path === '/admin/settings/demo-call/test') return json({ account: { ok: true, name: 'AI Call Sathi', type: 'Trial', status: 'active' }, verify: { ok: false, error: 'Verify Service SID not set' }, fromNumber: { ok: true } });
       return json(settings);
     }
     if (path === '/admin/settings') return json(settings);
@@ -67,7 +67,7 @@ describe('AdminSettingsPage', { timeout: 30_000 }, () => {
     await userEvent.click(screen.getByRole('button', { name: /turn on live calls/ }));
     await vi.waitFor(() => expect(sent[1]).toMatchObject({ body: { mode: 'live', authToken: 'new-token-value-1234' } }));
     await userEvent.click(screen.getByRole('button', { name: 'Test connection' }));
-    expect(await screen.findByText(/VoxLead \(Trial, active\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/AI Call Sathi \(Trial, active\)/)).toBeInTheDocument();
     expect(screen.getByText(/Verify Service SID not set/)).toBeInTheDocument();
   });
 

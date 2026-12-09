@@ -89,7 +89,7 @@ export class StripeBillingProvider implements BillingProvider {
         currency: price.currency.toLowerCase(),
         unit_amount: price.amountMinor,
         recurring: { interval: price.interval },
-        product_data: { name: `VoxLead ${price.planName}` },
+        product_data: { name: `AI Call Sathi ${price.planName}` },
         metadata: { voxlead_plan_price_id: price.id, voxlead_plan: price.planKey },
       },
       `voxlead-price-${price.id}`,

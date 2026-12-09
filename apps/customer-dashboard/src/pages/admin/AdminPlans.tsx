@@ -268,7 +268,7 @@ export function AdminPlansPage() {
     <div className="space-y-4">
       <PageHeader
         title="Plans"
-        description="VoxLead subscription plans, prices and entitlements. Every change is recorded in the audit log."
+        description="AI Call Sathi subscription plans, prices and entitlements. Every change is recorded in the audit log."
         actions={<Button onClick={() => setCreating(true)}><Plus aria-hidden /> New plan</Button>}
       />
       <ul className="flex flex-wrap gap-2" aria-label="Plans">

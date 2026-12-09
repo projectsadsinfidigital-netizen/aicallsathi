@@ -70,7 +70,7 @@ const MOCK_NUMBERS: DiscoveredNumber[] = [
 export const PROVIDERS: ProviderAdapter[] = [
   {
     key: 'mock',
-    name: 'VoxLead Simulator',
+    name: 'AI Call Sathi Simulator',
     category: 'telephony',
     description: 'Simulated AI voice, telephony, WhatsApp, SMS and email for testing. Nothing is really sent, no charges.',
     availability: 'available',
@@ -80,7 +80,7 @@ export const PROVIDERS: ProviderAdapter[] = [
     credentialsHelp: 'No credentials needed.',
     docsUrl: null,
     supportsNumberSync: true,
-    notes: ['Everything is simulated and clearly labelled. Numbers use the fictional +1 555-01xx range.', 'Simulated messages are marked delivered; nothing leaves VoxLead.'],
+    notes: ['Everything is simulated and clearly labelled. Numbers use the fictional +1 555-01xx range.', 'Simulated messages are marked delivered; nothing leaves AI Call Sathi.'],
     test: async () => ({ ok: true, message: 'Simulator ready (no real provider contacted).', details: { accountType: 'simulated' }, numbers: MOCK_NUMBERS }),
   },
   {

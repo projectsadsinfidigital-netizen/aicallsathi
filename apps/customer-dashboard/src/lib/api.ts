@@ -49,7 +49,7 @@ export async function apiRequest<T>(path: string, opts: ApiRequestOptions = {}):
       signal: opts.signal,
     });
   } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the VoxLead API. Check that it is running.');
+    throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the AI Call Sathi API. Check that it is running.');
   }
 
   if (res.status === 204) return undefined as T;

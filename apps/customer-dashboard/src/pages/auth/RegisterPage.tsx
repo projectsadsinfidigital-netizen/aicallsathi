@@ -78,7 +78,7 @@ export function RegisterPage() {
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-0.5 size-4 accent-[var(--primary)]" {...form.register('acceptTerms')} />
             <span>
-              I agree to the VoxLead Terms of Service and Privacy Policy.
+              I agree to the AI Call Sathi Terms of Service and Privacy Policy.
             </span>
           </label>
           {errors.acceptTerms && (

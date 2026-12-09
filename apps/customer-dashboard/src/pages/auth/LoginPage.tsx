@@ -50,11 +50,11 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      title="Sign in to VoxLead"
+      title="Sign in to AI Call Sathi"
       description="Welcome back. Enter your details to continue."
       footer={
         <>
-          New to VoxLead?{' '}
+          New to AI Call Sathi?{' '}
           <Link to={`/register${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`} className="font-medium text-primary hover:underline">
             Create an account
           </Link>

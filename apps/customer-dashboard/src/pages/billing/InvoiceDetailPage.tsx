@@ -107,7 +107,7 @@ export function InvoiceDetailPage() {
 
           <p className="text-xs text-muted-foreground">
             {inv.periodStart && inv.periodEnd ? `Service period ${formatDate(inv.periodStart)} – ${formatDate(inv.periodEnd)}. ` : ''}
-            This invoice covers the VoxLead software subscription only. Third-party provider usage is billed by those providers.
+            This invoice covers the AI Call Sathi software subscription only. Third-party provider usage is billed by those providers.
           </p>
         </CardContent>
       </Card>

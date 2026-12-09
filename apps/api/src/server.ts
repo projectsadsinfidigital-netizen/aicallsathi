@@ -51,7 +51,7 @@ const settingsTimer = setInterval(refreshSettings, 60_000);
 settingsTimer.unref();
 
 const server = app.listen(config.port, config.host, () => {
-  logger.info(`VoxLead API listening on http://localhost:${config.port}/api/v1 (docs: /api/docs)`);
+  logger.info(`AI Call Sathi API listening on http://localhost:${config.port}/api/v1 (docs: /api/docs)`);
 });
 
 // Campaign dialing + workflow runs (+ daily data retention). Disable with SCHEDULER_ENABLED=false.

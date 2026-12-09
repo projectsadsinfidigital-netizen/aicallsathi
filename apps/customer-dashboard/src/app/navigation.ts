@@ -50,10 +50,10 @@ export const NAV_ITEMS: NavItem[] = [
   { slug: 'integrations', label: 'Integrations', icon: Plug, status: 'available', phase: 5, description: 'Connect your own Sarvam, Exotel, Twilio, Plivo, WhatsApp, Meta and Google accounts.' },
   { slug: 'reports', label: 'Reports', icon: BarChart3, status: 'available', phase: 10, description: 'Campaign, agent, call and lead-source reporting.' },
   { slug: 'team', label: 'Team', icon: Building2, status: 'available', phase: 1, description: 'Members, roles and invitations.' },
-  { slug: 'subscription', label: 'Subscription', icon: CreditCard, status: 'available', phase: 2, description: 'Your VoxLead plan, billing cycle, upgrades and renewals.' },
-  { slug: 'invoices', label: 'Invoices', icon: Receipt, status: 'available', phase: 2, description: 'VoxLead subscription invoices and payment history.' },
+  { slug: 'subscription', label: 'Subscription', icon: CreditCard, status: 'available', phase: 2, description: 'Your AI Call Sathi plan, billing cycle, upgrades and renewals.' },
+  { slug: 'invoices', label: 'Invoices', icon: Receipt, status: 'available', phase: 2, description: 'AI Call Sathi subscription invoices and payment history.' },
   { slug: 'settings', label: 'Settings', icon: Settings, status: 'available', phase: 1, description: 'Organization, profile, security and audit log.' },
-  { slug: 'support', label: 'Support', icon: LifeBuoy, status: 'available', phase: 10, description: 'Support tickets with the VoxLead team.' },
+  { slug: 'support', label: 'Support', icon: LifeBuoy, status: 'available', phase: 10, description: 'Support tickets with the AI Call Sathi team.' },
 ];
 
 export function navItem(slug: string): NavItem | undefined {

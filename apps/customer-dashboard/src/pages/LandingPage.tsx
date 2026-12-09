@@ -53,16 +53,16 @@ const STEPS: Array<{ icon: LucideIcon; title: string; body: string }> = [
 ];
 
 const PRINCIPLES = [
-  { icon: KeyRound, title: 'Your accounts, your bills', body: 'Usage is billed by your providers straight to you — VoxLead never marks it up. We never ask for your passwords.' },
+  { icon: KeyRound, title: 'Your accounts, your bills', body: 'Usage is billed by your providers straight to you — AI Call Sathi never marks it up. We never ask for your passwords.' },
   { icon: ShieldCheck, title: 'Consent first', body: 'Every call and message is checked for consent, opt-outs, Do Not Contact and calling hours at the moment it is sent.' },
   { icon: Sparkles, title: 'Test safely', body: 'Test your agent in a live chat before it calls anyone. Try a sandbox or trial account first, then go live when you decide to.' },
 ];
 
 const FAQ = [
-  { q: 'Do I pay VoxLead for calls and messages?', a: 'No. Your VoxLead subscription covers the software. Calls, SMS, WhatsApp and email are billed by your own provider accounts.' },
+  { q: 'Do I pay AI Call Sathi for calls and messages?', a: 'No. Your AI Call Sathi subscription covers the software. Calls, SMS, WhatsApp and email are billed by your own provider accounts.' },
   { q: 'Is there a free trial?', a: 'Yes — plans with a trial show it below. Build and chat-test your agents before connecting any provider.' },
   { q: 'Can I use it with my existing website?', a: 'Yes. Verify your domain, paste one script tag, and forms and the chatbot send leads straight into the CRM.' },
-  { q: 'Do you guarantee legal compliance?', a: 'No software can. VoxLead gives you consent records, opt-outs and calling-hour checks; you remain responsible for following the rules in your country.' },
+  { q: 'Do you guarantee legal compliance?', a: 'No software can. AI Call Sathi gives you consent records, opt-outs and calling-hour checks; you remain responsible for following the rules in your country.' },
 ];
 
 const INDUSTRIES = ['Real estate', 'Education', 'Healthcare', 'Insurance', 'Automotive', 'Financial services', 'Travel', 'Solar', 'Home services', 'Recruitment'];
@@ -152,7 +152,7 @@ function PlanCard({ plan, features, currency, interval, featured }: { plan: Plan
           ))}
         </ul>
         <Button asChild variant={featured ? 'default' : 'outline'} className={cn(featured && brandButton)}>
-          {plan.isCustom ? <a href="mailto:sales@voxlead.example">Contact sales</a> : <Link to="/register">{plan.trialDays > 0 ? 'Start free trial' : 'Get started'}</Link>}
+          {plan.isCustom ? <a href="mailto:sales@aicallsathi.com">Contact sales</a> : <Link to="/register">{plan.trialDays > 0 ? 'Start free trial' : 'Get started'}</Link>}
         </Button>
       </div>
     </div>
@@ -185,7 +185,7 @@ function Pricing() {
   return (
     <section id="pricing" className="relative scroll-mt-20 py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <SectionTitle eyebrow="Pricing" title="Simple subscription pricing" sub="Pay VoxLead for the software. Pay your providers directly for calls and messages." />
+        <SectionTitle eyebrow="Pricing" title="Simple subscription pricing" sub="Pay AI Call Sathi for the software. Pay your providers directly for calls and messages." />
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Segmented label="Billing interval" value={interval} onChange={setInterval} options={[['month', 'Monthly'], ['year', 'Yearly']]} />
           <Segmented label="Currency" value={currency} onChange={setCurrency} options={[['INR', '₹ INR'], ['USD', '$ USD']]} />
@@ -248,7 +248,7 @@ export function LandingPage() {
                 AI agents that <span className={gradientText}>call, qualify and book</span> your leads
               </h1>
               <p className="mx-auto mt-6 max-w-xl text-pretty text-lg text-muted-foreground lg:mx-0">
-                VoxLead brings AI voice agents, campaigns, WhatsApp, SMS, email, your website and a full CRM together — running on your own provider accounts, with consent checks built in.
+                AI Call Sathi brings AI voice agents, campaigns, WhatsApp, SMS, email, your website and a full CRM together — running on your own provider accounts, with consent checks built in.
               </p>
               <div className="mt-9 flex flex-wrap justify-center gap-3 lg:justify-start">
                 <Button size="lg" asChild className={brandButton}>
@@ -302,7 +302,7 @@ export function LandingPage() {
                 Get a <span className={gradientText}>free AI demo call</span> in your language
               </h2>
               <p className="mt-3 text-pretty text-muted-foreground">
-                Pick from 10 Indian languages — English, हिन्दी, Hinglish, मराठी, ગુજરાતી, বাংলা, தமிழ், తెలుగు, ಕನ್ನಡ, മലയാളം — enter your mobile number and hear how VoxLead’s AI agent qualifies a lead and books a visit.
+                Pick from 10 Indian languages — English, हिन्दी, Hinglish, मराठी, ગુજરાતી, বাংলা, தமிழ், తెలుగు, ಕನ್ನಡ, മലയാളം — enter your mobile number and hear how AI Call Sathi’s AI agent qualifies a lead and books a visit.
               </p>
               <ul className="mt-6 space-y-2 text-sm">
                 {['Indian voices, natural accent', 'One-time code first — only you can request a call to your number', 'One short call, no spam, no sales pressure'].map((t) => (
@@ -379,7 +379,7 @@ export function LandingPage() {
               <h2 id="growth-title" className="mt-4 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
                 Grow faster. <span className={gradientText}>Spend less on follow-up.</span>
               </h2>
-              <p className="mt-3 text-pretty text-muted-foreground">Leads go cold fast. VoxLead reaches them first, qualifies them, and hands your team the ones ready to buy.</p>
+              <p className="mt-3 text-pretty text-muted-foreground">Leads go cold fast. AI Call Sathi reaches them first, qualifies them, and hands your team the ones ready to buy.</p>
             </div>
             <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {BENEFITS.map((b) => (
@@ -473,7 +473,7 @@ export function LandingPage() {
             <a href="#pricing" className="hover:text-foreground">Pricing</a>
             <a href="#faq" className="hover:text-foreground">FAQ</a>
           </nav>
-          <p>© {new Date().getFullYear()} VoxLead. VoxLead does not guarantee legal compliance.</p>
+          <p>© {new Date().getFullYear()} AI Call Sathi. AI Call Sathi does not guarantee legal compliance.</p>
         </div>
       </footer>
     </div>

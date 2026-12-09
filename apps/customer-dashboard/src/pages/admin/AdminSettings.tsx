@@ -169,7 +169,7 @@ function DemoCallCard({ s }: { s: PlatformSettingsDTO }) {
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
         <div>
           <CardTitle className="flex items-center gap-2"><PhoneCall className="size-5 text-violet-500" aria-hidden /> Landing page demo-call line</CardTitle>
-          <CardDescription>VoxLead’s <strong>own</strong> Twilio account, used only for “Get a free demo call” on the website. Never a customer’s account.</CardDescription>
+          <CardDescription>AI Call Sathi’s <strong>own</strong> Twilio account, used only for “Get a free demo call” on the website. Never a customer’s account.</CardDescription>
         </div>
         <div className="flex gap-1">
           <Badge variant={d.mode === 'live' ? 'destructive' : 'secondary'}>{d.mode === 'live' ? 'Live calls' : s.production ? 'Off' : 'Preview (in browser)'}</Badge>
@@ -241,7 +241,7 @@ function DemoVoiceCard({ s }: { s: PlatformSettingsDTO }) {
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
         <div>
           <CardTitle className="flex items-center gap-2"><AudioLines className="size-5 text-violet-500" aria-hidden /> Demo-call voice (Sarvam AI)</CardTitle>
-          <CardDescription>Natural Indian-language voices for the live demo call, from VoxLead’s <strong>own</strong> Sarvam account. If Sarvam fails, the call uses Twilio’s voice.</CardDescription>
+          <CardDescription>Natural Indian-language voices for the live demo call, from AI Call Sathi’s <strong>own</strong> Sarvam account. If Sarvam fails, the call uses Twilio’s voice.</CardDescription>
         </div>
         <div className="flex gap-1">
           <Badge variant={v.enabled ? 'success' : 'secondary'}>{v.enabled ? 'Sarvam on' : 'Twilio voice'}</Badge>
@@ -342,7 +342,7 @@ export function AdminSettingsPage() {
   const s = q.data;
   return (
     <div className="space-y-4">
-      <PageHeader title="Platform settings" description="Manage VoxLead’s environment and connections here instead of editing .env. Changes apply immediately and are recorded in the audit log." />
+      <PageHeader title="Platform settings" description="Manage AI Call Sathi’s environment and connections here instead of editing .env. Changes apply immediately and are recorded in the audit log." />
       <IntegrationModeCard s={s} />
       <PublicUrlCard s={s} />
       <DemoCallCard s={s} />

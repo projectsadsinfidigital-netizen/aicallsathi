@@ -44,7 +44,7 @@ export function MockCheckoutPage() {
     <div className="mx-auto max-w-lg space-y-6">
       <PageHeader title="Simulated checkout" description="Mock billing mode" />
       <Alert variant="warning" title="SIMULATED — no real payment">
-        This page stands in for Razorpay or Stripe while VoxLead runs in mock billing mode. No money moves and no provider is contacted.
+        This page stands in for Razorpay or Stripe while AI Call Sathi runs in mock billing mode. No money moves and no provider is contacted.
       </Alert>
       <Card>
         <CardHeader>

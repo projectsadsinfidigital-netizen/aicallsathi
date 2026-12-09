@@ -58,7 +58,7 @@ export function AdminShell() {
   if (!me.data?.isSuperadmin) {
     return (
       <div className="mx-auto max-w-lg p-8">
-        <EmptyState icon={ShieldAlert} title="Superadmins only" description="This console is for VoxLead platform staff." action={<Button asChild><Link to="/">Go home</Link></Button>} />
+        <EmptyState icon={ShieldAlert} title="Superadmins only" description="This console is for AI Call Sathi platform staff." action={<Button asChild><Link to="/">Go home</Link></Button>} />
       </div>
     );
   }
@@ -66,7 +66,7 @@ export function AdminShell() {
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-sidebar md:flex">
         <div className="flex h-16 items-center gap-2 px-6">
-          <Link to="/home" aria-label="VoxLead home page" title="VoxLead home page"><Logo /></Link>
+          <Link to="/home" aria-label="AI Call Sathi home page" title="AI Call Sathi home page"><Logo /></Link>
           <Badge variant="destructive">Staff</Badge>
         </div>
         <nav className="space-y-1 px-3" aria-label="Superadmin">
@@ -380,7 +380,7 @@ function StaffTicket({ id }: { id: string }) {
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Internal note (customer never sees it)
           </label>
-          <Button size="sm" disabled={!body.trim()} loading={send.isPending} onClick={() => send.mutate()}>{internal ? 'Add note' : 'Reply as VoxLead Support'}</Button>
+          <Button size="sm" disabled={!body.trim()} loading={send.isPending} onClick={() => send.mutate()}>{internal ? 'Add note' : 'Reply as AI Call Sathi Support'}</Button>
         </div>
       </div>
     </div>
@@ -516,7 +516,7 @@ export function AdminSubscriptionsPage() {
   const list = useQuery({ queryKey: key('subscriptions'), queryFn: ({ signal }) => api.get<AdminSubscriptionRow[]>('/admin/billing/subscriptions', signal) });
   return (
     <div className="space-y-4">
-      <PageHeader title="Subscriptions" description="VoxLead subscription billing only. Customers pay their providers (calls, messages) directly." />
+      <PageHeader title="Subscriptions" description="AI Call Sathi subscription billing only. Customers pay their providers (calls, messages) directly." />
       {list.error ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data ? (

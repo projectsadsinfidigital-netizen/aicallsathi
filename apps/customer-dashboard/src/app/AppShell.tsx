@@ -28,7 +28,7 @@ export function Logo({ className }: { className?: string }) {
       <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
         <AudioLines className="size-4" aria-hidden />
       </span>
-      VoxLead
+      AI Call Sathi
     </div>
   );
 }
@@ -126,7 +126,7 @@ function UserMenu() {
           <UserRound aria-hidden /> Profile & security
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate('/home')}>
-          <House aria-hidden /> VoxLead home page
+          <House aria-hidden /> AI Call Sathi home page
         </DropdownMenuItem>
         {data?.isSuperadmin && (
           <DropdownMenuItem onSelect={() => navigate('/admin')}>
@@ -181,7 +181,7 @@ function SubscriptionBanner({ orgId }: { orgId: string }) {
   let message = '';
   if (data.state === 'none') {
     tone = 'info';
-    message = 'Choose a plan or start a free trial to unlock VoxLead.';
+    message = 'Choose a plan or start a free trial to unlock AI Call Sathi.';
   } else if (data.state === 'trialing' && trialDays !== null && trialDays <= 5) {
     tone = 'info';
     message = `Your free trial ends in ${trialDays} ${trialDays === 1 ? 'day' : 'days'}.`;
@@ -193,7 +193,7 @@ function SubscriptionBanner({ orgId }: { orgId: string }) {
     message = 'Your subscription is paused. Features are unavailable; your data is kept.';
   } else if (data.state === 'expired') {
     tone = 'destructive';
-    message = 'Your subscription has ended. Your data is safe. Renew to use VoxLead features again.';
+    message = 'Your subscription has ended. Your data is safe. Renew to use AI Call Sathi features again.';
   }
   if (!tone) return null;
   return (
@@ -247,7 +247,7 @@ export function AppShell() {
   const sidebarContent = (onNavigate?: () => void) => (
     <>
       <div className="flex h-16 items-center px-6">
-        <Link to="/home" aria-label="VoxLead home page" title="VoxLead home page" onClick={onNavigate} className="rounded-md focus-visible:outline-2 focus-visible:outline-ring">
+        <Link to="/home" aria-label="AI Call Sathi home page" title="AI Call Sathi home page" onClick={onNavigate} className="rounded-md focus-visible:outline-2 focus-visible:outline-ring">
           <Logo />
         </Link>
       </div>

@@ -396,7 +396,7 @@ export const integrationRoutes = [
   defineRoute({
     method: 'delete',
     path: `${B}/:accountId/numbers/:numberId`,
-    summary: 'Remove a phone number from VoxLead (does not release it at the provider)',
+    summary: 'Remove a phone number from AI Call Sathi (does not release it at the provider)',
     tag: 'Integrations',
     ...MANAGE,
     responses: { 204: 'Removed' },

@@ -76,7 +76,7 @@ const invoice: InvoiceDTO = {
   totalMinor: 249_900,
   amountPaidMinor: 249_900,
   taxRateBps: 1800,
-  description: 'VoxLead Starter plan — monthly subscription',
+  description: 'AI Call Sathi Starter plan — monthly subscription',
   lineItems: [],
   billingSnapshot: {},
   periodStart: null,
@@ -134,7 +134,7 @@ describe('SubscriptionPage', () => {
     expect(await screen.findByText('₹2,499')).toBeInTheDocument();
     expect(screen.getByText('₹6,999')).toBeInTheDocument();
     expect(screen.getAllByText('Incl. 18% GST').length).toBeGreaterThan(0);
-    expect(screen.getByText('Your subscription covers VoxLead software only')).toBeInTheDocument();
+    expect(screen.getByText('Your subscription covers AI Call Sathi software only')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Contact sales' })).toBeInTheDocument();
   });
 

@@ -102,7 +102,7 @@ function ConnectDialog({ orgId, provider, catalog, onClose }: { orgId: string; p
         <DialogHeader>
           <DialogTitle>Connect {provider.name}</DialogTitle>
           <DialogDescription>
-            Use <b>your own</b> {provider.name} account. Credentials are encrypted on the VoxLead server and never shown again. VoxLead never asks for your account password.
+            Use <b>your own</b> {provider.name} account. Credentials are encrypted on the AI Call Sathi server and never shown again. AI Call Sathi never asks for your account password.
           </DialogDescription>
         </DialogHeader>
         {connect.error && <Alert variant="destructive" title={errorMessage(connect.error)} />}
@@ -112,7 +112,7 @@ function ConnectDialog({ orgId, provider, catalog, onClose }: { orgId: string; p
           </Alert>
         ) : (
           <div className="grid gap-4">
-            <FormField id="conn-env" label="Environment" description="Sandbox = trial/test accounts. Live = real traffic and real charges on your provider account. VoxLead never switches environments automatically.">
+            <FormField id="conn-env" label="Environment" description="Sandbox = trial/test accounts. Live = real traffic and real charges on your provider account. AI Call Sathi never switches environments automatically.">
               <NativeSelect value={environment} onChange={(e) => setEnvironment(e.target.value as IntegrationEnvironment)}>
                 {allowed.map((e) => (
                   <option key={e} value={e}>
@@ -131,7 +131,7 @@ function ConnectDialog({ orgId, provider, catalog, onClose }: { orgId: string; p
             {environment === 'live' && (
               <label className="flex items-start gap-2 rounded-md border border-destructive/40 p-3 text-sm">
                 <input type="checkbox" checked={confirmLive} onChange={(e) => setConfirmLive(e.target.checked)} className="mt-0.5" />
-                I understand live mode sends real traffic and my provider will charge my account for usage. VoxLead does not pay for provider usage.
+                I understand live mode sends real traffic and my provider will charge my account for usage. AI Call Sathi does not pay for provider usage.
               </label>
             )}
           </div>
@@ -409,7 +409,7 @@ function AccountPanel({ orgId, account, provider, canManage }: { orgId: string; 
         open={confirmDisconnect}
         onOpenChange={setConfirmDisconnect}
         title={`Disconnect ${account.displayName}?`}
-        description="The stored credentials are permanently deleted from VoxLead. Your account at the provider is not affected. History is kept."
+        description="The stored credentials are permanently deleted from AI Call Sathi. Your account at the provider is not affected. History is kept."
         confirmLabel="Disconnect"
         destructive
         loading={act.isPending}
@@ -443,10 +443,10 @@ export function IntegrationsPage() {
   return (
     <PublicUrlContext.Provider value={catalog.data.publicApiUrl}>
     <div className="space-y-6">
-      <PageHeader title="Integrations" description="Connect your own provider accounts. You pay providers directly for usage; VoxLead never bills or pays for it." />
+      <PageHeader title="Integrations" description="Connect your own provider accounts. You pay providers directly for usage; AI Call Sathi never bills or pays for it." />
       {catalog.data.maxEnvironment === 'mock' && (
         <Alert variant="info" title="This server runs in mock mode">
-          Only the VoxLead Simulator can be connected. To connect real sandbox accounts, the server administrator sets VOXLEAD_INTEGRATION_MODE=sandbox.
+          Only the AI Call Sathi Simulator can be connected. To connect real sandbox accounts, the server administrator sets VOXLEAD_INTEGRATION_MODE=sandbox.
         </Alert>
       )}
       {catalog.data.maxEnvironment !== 'mock' && !catalog.data.credentialsEncryptionReady && (
@@ -456,7 +456,7 @@ export function IntegrationsPage() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Connected accounts</h2>
         {accounts.data.length === 0 ? (
-          <EmptyState icon={Plug} title="Nothing connected yet" description="Start with the VoxLead Simulator to try things out without real calls." />
+          <EmptyState icon={Plug} title="Nothing connected yet" description="Start with the AI Call Sathi Simulator to try things out without real calls." />
         ) : (
           accounts.data.map((a) => <AccountPanel key={a.id} orgId={orgId} account={a} provider={providers.find((p) => p.key === a.provider)} canManage={canManage} />)
         )}

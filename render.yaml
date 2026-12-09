@@ -1,0 +1,52 @@
+# Render Blueprint for the AI Call Sathi API (api.aicallsathi.com). See docs/deployment.md.
+# Secrets are declared with `sync: false`: Render asks for them in the dashboard; never commit them.
+services:
+  - type: web
+    name: aicallsathi-api
+    runtime: node
+    region: singapore
+    plan: starter
+    branch: main
+    autoDeploy: true
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @voxlead/api build
+    startCommand: pnpm --filter @voxlead/api start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: LOG_LEVEL
+        value: info
+      - key: API_PORT
+        value: "10000"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: PUBLIC_API_URL
+        value: https://api.aicallsathi.com
+      - key: PUBLIC_APP_URL
+        value: https://aicallsathi.com
+      - key: CORS_ORIGINS
+        value: https://aicallsathi.com,https://www.aicallsathi.com
+      - key: VOXLEAD_INTEGRATION_MODE
+        value: live
+      - key: BILLING_MODE
+        value: live
+      - key: SUPABASE_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: "true"
+      - key: DATABASE_SSL_CA_FILE
+        value: /opt/render/project/src/supabase/certs/prod-ca-2021.crt
+      - key: CREDENTIALS_ENCRYPTION_KEY
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: SCHEDULER_ENABLED
+        value: "true"

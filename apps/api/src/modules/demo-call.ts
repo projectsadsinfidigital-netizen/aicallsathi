@@ -246,7 +246,7 @@ export const demoCallRoutes = [
   defineRoute({
     method: 'get',
     path: '/admin/demo-calls',
-    summary: 'Demo call requests from the landing page (VoxLead prospects; latest 200)',
+    summary: 'Demo call requests from the landing page (AI Call Sathi prospects; latest 200)',
     tag: 'Superadmin: console',
     superadmin: true,
     responses: { 200: 'AdminDemoCallDTO[]' },

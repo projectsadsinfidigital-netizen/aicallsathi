@@ -86,14 +86,14 @@ export function OverviewPage() {
             <EmptyState
               icon={BarChart3}
               title="No metrics yet"
-              description="VoxLead never shows fabricated numbers. Leads, calls, appointments and campaign performance will be reported from your actual data."
+              description="AI Call Sathi never shows fabricated numbers. Leads, calls, appointments and campaign performance will be reported from your actual data."
             />
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardTitle>Coming next</CardTitle>
-            <CardDescription>On the VoxLead roadmap</CardDescription>
+            <CardDescription>On the AI Call Sathi roadmap</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {upcoming.map((item) => (

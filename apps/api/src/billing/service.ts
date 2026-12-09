@@ -275,7 +275,7 @@ export class BillingService {
         razorpay: {
           keyId: client.keyId,
           subscriptionId: client.subscriptionId,
-          name: 'VoxLead',
+          name: 'AI Call Sathi',
           description: `${prep.price.planName} plan (${prep.price.interval === 'year' ? 'annual' : 'monthly'})`,
           prefillEmail: actor.email,
         },
@@ -774,7 +774,7 @@ export class BillingService {
     const cycle = price.interval === 'year' ? 'annual' : 'monthly';
     const description = event.isProration
       ? `Upgrade to ${price.planName} (${cycle}) — prorated charge`
-      : `VoxLead ${price.planName} plan — ${cycle} subscription`;
+      : `AI Call Sathi ${price.planName} plan — ${cycle} subscription`;
     const lineDescription =
       event.periodStart && event.periodEnd && !event.isProration
         ? `${description} (${day(event.periodStart)} to ${day(event.periodEnd)})`

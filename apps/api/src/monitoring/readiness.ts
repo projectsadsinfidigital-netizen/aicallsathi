@@ -54,7 +54,7 @@ export function configChecks(config: ApiConfig, opts: { schedulerEnabled: boolea
       'demo_call',
       'Landing demo call',
       config.demoCall.mode === 'live' || !prod ? 'ok' : 'warn',
-      config.demoCall.mode === 'live' ? 'Live (VoxLead’s own Twilio account).' : 'Simulated in the browser.',
+      config.demoCall.mode === 'live' ? 'Live (AI Call Sathi’s own Twilio account).' : 'Simulated in the browser.',
     ),
   ];
 }

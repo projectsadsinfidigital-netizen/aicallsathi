@@ -103,7 +103,7 @@ describe('Razorpay (India)', () => {
   it('checkout creates a Razorpay plan + subscription and returns only public data', async () => {
     const res = await api(app, ownerToken).post(`/organizations/${orgId}/billing/checkout`, { planKey: 'starter', interval: 'month' });
     expect(res.status).toBe(201);
-    expect(res.body.data).toMatchObject({ kind: 'razorpay', razorpay: { keyId: 'rzp_test_PUBLICKEY', name: 'VoxLead', prefillEmail: 'owner@webhooks.test' } });
+    expect(res.body.data).toMatchObject({ kind: 'razorpay', razorpay: { keyId: 'rzp_test_PUBLICKEY', name: 'AI Call Sathi', prefillEmail: 'owner@webhooks.test' } });
     voxSubId = res.body.data.subscriptionId;
     rzpSubId = res.body.data.razorpay.subscriptionId;
     expect(JSON.stringify(res.body)).not.toContain(RZP_KEY_SECRET);

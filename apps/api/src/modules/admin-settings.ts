@@ -92,7 +92,7 @@ export const adminSettingsRoutes = [
   defineRoute({
     method: 'put',
     path: `${B}/demo-call`,
-    summary: 'Landing demo-call line: VoxLead’s own Twilio account (token is write-only)',
+    summary: 'Landing demo-call line: AI Call Sathi’s own Twilio account (token is write-only)',
     tag: TAG,
     superadmin: true,
     sensitive: true,
@@ -132,7 +132,7 @@ export const adminSettingsRoutes = [
   defineRoute({
     method: 'put',
     path: `${B}/demo-voice`,
-    summary: 'Demo-call voice: Sarvam AI (VoxLead’s own key, write-only) and the speaker',
+    summary: 'Demo-call voice: Sarvam AI (AI Call Sathi’s own key, write-only) and the speaker',
     tag: TAG,
     superadmin: true,
     sensitive: true,

@@ -11,7 +11,7 @@ import './index.css';
 function ConfigError({ message }: { message: string }) {
   return (
     <div className="mx-auto max-w-xl p-8">
-      <h1 className="text-xl font-semibold">VoxLead is not configured</h1>
+      <h1 className="text-xl font-semibold">AI Call Sathi is not configured</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         Copy <code>.env.example</code> to <code>.env</code> in the repository root, fill in the public values, then restart{' '}
         <code>pnpm dev</code>.

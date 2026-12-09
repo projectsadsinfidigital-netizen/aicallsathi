@@ -16,7 +16,7 @@ const fail = (status: number, code: string, details?: unknown) => new HttpError(
 const iso = (v: unknown) => (v == null ? null : new Date(v as string).toISOString());
 const T = '/organizations/:orgId/support/tickets';
 const A = '/admin/support/tickets';
-const STAFF_NAME = 'VoxLead Support';
+const STAFF_NAME = 'AI Call Sathi Support';
 
 const svc = <T>(ctx: Ctx, fn: (tx: Queryable) => Promise<T>) =>
   withServiceContext(ctx.deps.db, { requestId: ctx.req.requestId, ip: ctx.req.ip, userAgent: ctx.req.get('user-agent') }, fn, { actorUserId: ctx.userId });
@@ -219,7 +219,7 @@ export const supportRoutes = [
   defineRoute({
     method: 'post',
     path: `${A}/:ticketId/messages`,
-    summary: 'Reply as VoxLead Support, or add an internal note',
+    summary: 'Reply as AI Call Sathi Support, or add an internal note',
     tag: 'Superadmin: support',
     superadmin: true,
     body: adminTicketReplySchema,
@@ -243,7 +243,7 @@ export const supportRoutes = [
   defineRoute({
     method: 'patch',
     path: `${A}/:ticketId`,
-    summary: 'Change status, priority or assignee (assignees must be VoxLead staff)',
+    summary: 'Change status, priority or assignee (assignees must be AI Call Sathi staff)',
     tag: 'Superadmin: support',
     superadmin: true,
     body: adminTicketUpdateSchema,

@@ -44,7 +44,7 @@ export function InvoicesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Invoices" description="VoxLead subscription invoices and payment history. Provider usage (calls, AI, messaging) is billed by your providers, not here." />
+      <PageHeader title="Invoices" description="AI Call Sathi subscription invoices and payment history. Provider usage (calls, AI, messaging) is billed by your providers, not here." />
 
       <Card>
         <CardHeader>
