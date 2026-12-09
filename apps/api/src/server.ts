@@ -5,6 +5,7 @@ import { createApp } from './app.js';
 import type { Scheduler } from './automation/scheduler.js';
 import { createSupabaseTokenVerifier } from './auth/token-verifier.js';
 import { loadConfig } from './config.js';
+import { configChecks } from './monitoring/readiness.js';
 import { loadPlatformSettings } from './platform/settings.js';
 
 const config = loadConfig();
@@ -53,12 +54,25 @@ const server = app.listen(config.port, config.host, () => {
   logger.info(`VoxLead API listening on http://localhost:${config.port}/api/v1 (docs: /api/docs)`);
 });
 
-// Campaign dialing + workflow runs. Disable with SCHEDULER_ENABLED=false.
+// Campaign dialing + workflow runs (+ daily data retention). Disable with SCHEDULER_ENABLED=false.
 const scheduler = app.locals.scheduler as Scheduler;
-if (process.env.SCHEDULER_ENABLED !== 'false') {
+const schedulerEnabled = process.env.SCHEDULER_ENABLED !== 'false';
+if (schedulerEnabled) {
   scheduler.start(Number(process.env.SCHEDULER_INTERVAL_MS ?? 15_000));
   logger.info('automation scheduler started');
 }
+
+// Readiness problems are logged once at startup (also shown in Superadmin → System).
+for (const c of configChecks(config, { schedulerEnabled }).filter((c) => c.status !== 'ok')) {
+  logger[c.status === 'fail' && config.nodeEnv === 'production' ? 'error' : 'warn']({ check: c.key }, `readiness: ${c.label}: ${c.detail}`);
+}
+
+// Never die silently: log, then exit on an uncaught exception (the process manager restarts us).
+process.on('unhandledRejection', (reason) => logger.error({ err: reason }, 'unhandled promise rejection'));
+process.on('uncaughtException', (err) => {
+  logger.fatal({ err }, 'uncaught exception; exiting');
+  setTimeout(() => process.exit(1), 500).unref();
+});
 
 function shutdown(signal: string) {
   logger.info({ signal }, 'shutting down');

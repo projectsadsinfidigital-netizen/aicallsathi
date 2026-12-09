@@ -34,6 +34,7 @@ import {
 } from '@/pages/admin/AdminConsole';
 import { AdminPlansPage } from '@/pages/admin/AdminPlans';
 import { AdminSettingsPage } from '@/pages/admin/AdminSettings';
+import { AdminSystemPage } from '@/pages/admin/AdminSystem';
 import { HomeRoute, LandingPage } from '@/pages/LandingPage';
 import { ContactDetailPage, ContactsPage } from '@/pages/crm/ContactsPage';
 import { CrmSettingsPage } from '@/pages/crm/CrmSettingsPage';
@@ -171,6 +172,7 @@ export const routes: RouteObject[] = [
               { path: 'plans', element: <AdminPlansPage /> },
               { path: 'demo-calls', element: <AdminDemoCallsPage /> },
               { path: 'settings', element: <AdminSettingsPage /> },
+              { path: 'system', element: <AdminSystemPage /> },
               { path: '*', element: <NotFoundPage /> },
             ],
           },

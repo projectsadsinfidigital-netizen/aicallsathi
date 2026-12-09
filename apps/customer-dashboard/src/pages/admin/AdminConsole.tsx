@@ -12,7 +12,7 @@ import {
   type SupportTicketDetailDTO,
   type SupportTicketDTO,
 } from '@voxlead/shared-types';
-import { ArrowLeft, Building2, CreditCard, LayoutDashboard, LifeBuoy, PhoneCall, Settings, ShieldAlert, Tags, Users } from 'lucide-react';
+import { Activity, ArrowLeft, Building2, CreditCard, LayoutDashboard, LifeBuoy, PhoneCall, Settings, ShieldAlert, Tags, Users } from 'lucide-react';
 import * as React from 'react';
 import { Link, NavLink, Outlet, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -38,6 +38,7 @@ const NAV = [
   { to: '/admin/plans', label: 'Plans & pricing', icon: Tags },
   { to: '/admin/subscriptions', label: 'Subscriptions', icon: CreditCard },
   { to: '/admin/settings', label: 'Platform settings', icon: Settings },
+  { to: '/admin/system', label: 'System', icon: Activity },
 ];
 
 function useDebounced<T>(value: T, ms = 300) {

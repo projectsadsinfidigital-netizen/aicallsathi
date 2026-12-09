@@ -92,6 +92,13 @@ const envSchema = z.object({
   SARVAM_API_KEY: optionalSecret,
   /** Bulbul v3 voice name (default: priya, female). */
   SARVAM_SPEAKER: z.string().regex(/^[a-z]+$/).optional().or(z.literal('').transform(() => undefined)),
+
+  /** Data retention (days) for operational tables; see monitoring/retention.ts. */
+  RETENTION_API_REQUEST_LOG_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
+  RETENTION_AUTOMATION_EVENT_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
+  RETENTION_WEBSITE_EVENT_DAYS: z.coerce.number().int().min(30).max(3650).default(395),
+  /** Shown on the Superadmin System page (e.g. a git commit or release tag). */
+  APP_VERSION: z.string().max(64).optional(),
 });
 
 export interface DemoCallConfig {
@@ -173,6 +180,8 @@ export interface ApiConfig {
   demoCall: DemoCallConfig;
   /** VoxLead's own Sarvam key (demo-call voice only). */
   sarvam?: { apiKey: string; speaker?: string };
+  retention?: { apiRequestLogDays: number; processedAutomationEventDays: number; websiteEventDays: number };
+  appVersion?: string;
 }
 
 /** Production: no simulators anywhere (mock accounts, simulated demo calls, mock billing). */
@@ -230,5 +239,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     voice: { publicApiUrl: e.PUBLIC_API_URL?.replace(/\/+$/, ''), maxActiveCallsPerOrg: e.MAX_ACTIVE_CALLS_PER_ORG },
     demoCall: resolveDemoCall(e),
     sarvam: e.SARVAM_API_KEY ? { apiKey: e.SARVAM_API_KEY, speaker: e.SARVAM_SPEAKER } : undefined,
+    retention: {
+      apiRequestLogDays: e.RETENTION_API_REQUEST_LOG_DAYS,
+      processedAutomationEventDays: e.RETENTION_AUTOMATION_EVENT_DAYS,
+      websiteEventDays: e.RETENTION_WEBSITE_EVENT_DAYS,
+    },
+    appVersion: e.APP_VERSION || undefined,
   };
 }

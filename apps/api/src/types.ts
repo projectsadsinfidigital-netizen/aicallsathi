@@ -7,6 +7,7 @@ import type { BillingService } from './billing/service.js';
 import type { VoiceService } from './voice/service.js';
 import type { DnsDeps } from './website/verify.js';
 import type { ApiConfig } from './config.js';
+import type { Metrics } from './monitoring/metrics.js';
 
 export interface AppDeps {
   config: ApiConfig;
@@ -23,6 +24,8 @@ export interface AppDeps {
   voice?: VoiceService;
   /** DNS used for website domain verification (stubbed in tests). Defaults to the system resolver. */
   dns?: DnsDeps;
+  /** In-process request/job metrics. Created by createApp. */
+  metrics?: Metrics;
 }
 
 /** Billing state attached by the billing gate middleware (see RouteDef.billing). */

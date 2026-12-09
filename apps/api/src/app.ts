@@ -34,6 +34,8 @@ import { Scheduler } from './automation/scheduler.js';
 import { VoiceService } from './voice/service.js';
 import { createTwilioVoiceRouter } from './voice/webhooks.js';
 import { healthRoutes } from './modules/health.js';
+import { systemRoutes } from './modules/system.js';
+import { Metrics, metricsMiddleware } from './monitoring/metrics.js';
 import { invitationRoutes } from './modules/invitations.js';
 import { meRoutes } from './modules/me.js';
 import { memberRoutes } from './modules/members.js';
@@ -42,6 +44,41 @@ import { buildOpenApiDocument } from './openapi.js';
 import type { AppDeps } from './types.js';
 
 export const API_BASE_PATH = '/api/v1';
+
+/** Request headers that carry credentials or signatures: never logged. */
+export const LOG_REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'req.headers["x-api-key"]',
+  'req.headers["x-voxlead-token"]',
+  'req.headers["x-twilio-signature"]',
+  'req.headers["x-hub-signature-256"]',
+  'req.headers["x-razorpay-signature"]',
+  'req.headers["stripe-signature"]',
+];
+
+const SECRET_PARAM = /token|key|secret|signature|sig|code|challenge|password/i;
+
+/** Replaces the values of secret-looking query parameters with "[redacted]". */
+export function redactUrl(url: string | undefined): string | undefined {
+  if (!url) return url;
+  const q = url.indexOf('?');
+  if (q < 0) return url;
+  const params = url
+    .slice(q + 1)
+    .split('&')
+    .map((pair) => {
+      const name = pair.split('=')[0] ?? '';
+      let decoded = name;
+      try {
+        decoded = decodeURIComponent(name);
+      } catch {
+        /* keep raw */
+      }
+      return SECRET_PARAM.test(decoded) ? `${name}=[redacted]` : pair;
+    });
+  return `${url.slice(0, q)}?${params.join('&')}`;
+}
 
 export const allRoutes: RouteDef[] = [
   ...healthRoutes,
@@ -66,6 +103,7 @@ export const allRoutes: RouteDef[] = [
   ...developerRoutes,
   ...demoCallRoutes,
   ...adminSettingsRoutes,
+  ...systemRoutes,
 ];
 
 export function createApp(inputDeps: AppDeps): Express {
@@ -78,9 +116,11 @@ export function createApp(inputDeps: AppDeps): Express {
       new BillingService({ db: inputDeps.db, config: inputDeps.config, logger: inputDeps.logger, providers: billingProviders }),
   };
   deps.voice ??= new VoiceService({ db: deps.db, config: deps.config, logger: deps.logger, fetch: deps.providerFetch ?? fetch });
+  deps.metrics ??= new Metrics();
   const { config, logger } = deps;
   const app = express();
   app.locals.scheduler = new Scheduler(deps);
+  app.locals.metrics = deps.metrics;
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxyHops);
@@ -91,11 +131,20 @@ export function createApp(inputDeps: AppDeps): Express {
     pinoHttp({
       logger,
       genReqId: (req) => (req as express.Request).requestId,
-      redact: ['req.headers.authorization', 'req.headers.cookie'],
+      redact: LOG_REDACT_PATHS,
+      // Webhook and unsubscribe links carry secrets in the query string; never log their values.
+      serializers: {
+        req: (r: { url?: string; query?: unknown }) => {
+          r.url = redactUrl(r.url);
+          delete r.query; // the parsed copy of the same query string
+          return r;
+        },
+      },
       customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info'),
       autoLogging: { ignore: (req) => req.url?.startsWith(`${API_BASE_PATH}/health`) ?? false },
     }),
   );
+  app.use(metricsMiddleware(deps.metrics, API_BASE_PATH));
   const limitHandler = (_req: express.Request, _res: express.Response, next: express.NextFunction) =>
     next(new HttpError(429, 'RATE_LIMITED', messageFor('RATE_LIMITED')));
   // In-memory store: fine for a single API instance. Use a Redis store when scaling out.

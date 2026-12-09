@@ -28,15 +28,45 @@ export type CheckResult = { ok: true } | { ok: false; error: string };
 export function isPrivateAddress(address: string): boolean {
   const v = isIP(address);
   if (v === 4) {
-    const [a, b] = address.split('.').map(Number) as [number, number];
-    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+    const [a, b, c] = address.split('.').map(Number) as [number, number, number];
+    return (
+      a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) || // carrier-grade NAT
+      (a === 169 && b === 254) || // link-local / cloud metadata
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 192 && b === 0 && (c === 0 || c === 2)) || // IETF protocol assignments, TEST-NET-1
+      (a === 198 && (b === 18 || b === 19)) || // benchmarking
+      (a === 198 && b === 51 && c === 100) ||
+      (a === 203 && b === 0 && c === 113)
+    );
   }
   if (v === 6) {
-    const x = address.toLowerCase();
+    // Normalise (lower case, compressed) so equivalent spellings compare equal.
+    let x = address.toLowerCase();
+    try {
+      x = new URL(`http://[${x}]/`).hostname.slice(1, -1);
+    } catch {
+      return true;
+    }
     if (x === '::' || x === '::1') return true;
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(x);
-    if (mapped) return isPrivateAddress(mapped[1]!);
-    return /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || x.startsWith('ff');
+    const dotted = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(x);
+    if (dotted) return isPrivateAddress(dotted[1]!);
+    // IPv4-mapped in hex form (::ffff:7f00:1 = 127.0.0.1).
+    const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(x);
+    if (hex) {
+      const hi = parseInt(hex[1]!, 16);
+      const lo = parseInt(hex[2]!, 16);
+      return isPrivateAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
+    return (
+      /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || x.startsWith('ff') ||
+      x.startsWith('64:ff9b:') || // NAT64 (can reach IPv4 private ranges)
+      x.startsWith('2002:') || // 6to4
+      /^2001:0?:/.test(x) || // Teredo
+      x.startsWith('2001:db8:') || // documentation
+      x.startsWith('::') // other IPv4-compatible / reserved forms
+    );
   }
   return true;
 }

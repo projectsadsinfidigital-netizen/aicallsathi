@@ -72,6 +72,47 @@ export interface PlatformStatsDTO {
   support: { open: number; openPriority: number };
 }
 
+export interface SystemJobStatusDTO {
+  runs: number;
+  failures: number;
+  lastRunAt: string | null;
+  lastSuccessAt: string | null;
+  lastDurationMs: number | null;
+  lastError: string | null;
+  lastResult: Record<string, number> | null;
+}
+
+export interface SystemStatusDTO {
+  instance: {
+    version: string | null;
+    nodeEnv: string;
+    nodeVersion: string;
+    startedAt: string;
+    uptimeSeconds: number;
+    memory: { rssBytes: number; heapUsedBytes: number };
+  };
+  /** Since this API instance started (health probes excluded). */
+  requests: {
+    total: number;
+    byClass: { '2xx': number; '3xx': number; '4xx': number; '5xx': number };
+    rateLimited: number;
+    latencyMs: { p50: number | null; p95: number | null; p99: number | null; samples: number };
+  };
+  recentErrors: Array<{ at: string; method: string; path: string; status: number; requestId: string }>;
+  jobs: { scheduler: SystemJobStatusDTO; retention: SystemJobStatusDTO };
+  database: { ok: boolean; latencyMs: number | null; sizeBytes: number | null; largestTables: Array<{ name: string; bytes: number; approxRows: number }> };
+  backlog: {
+    pendingAutomationEvents: number;
+    staleAutomationEvents: number;
+    overdueWorkflowExecutions: number;
+    failedWorkflowExecutions24h: number;
+    activeCalls: number;
+    failedCalls24h: number;
+    failedMessages24h: number;
+  } | null;
+  checks: Array<{ key: string; label: string; status: 'ok' | 'warn' | 'fail'; detail: string }>;
+}
+
 export interface AdminOrganizationDTO {
   id: string;
   name: string;

@@ -75,9 +75,18 @@ VoxLead will provide configurable controls (consent records per channel, suppres
 windows, AI and recording disclosures). VoxLead does **not** guarantee legal compliance; customers
 must obtain appropriate legal and provider review before production communications.
 
-## Known gaps (tracked for later phases)
+## Logging and retention (Phase 10b)
+
+- Request logs never contain Authorization headers, cookies, API keys, webhook tokens or signatures: secret-looking
+  query values are replaced with `[redacted]` and the parsed query is not logged (tested on real log output).
+- A daily retention job deletes expired operational rows (API request log, processed workflow events, raw website
+  analytics); audit, consent, payment, call and message records are never deleted. See `operations.md`.
+- Phase 10b review findings and open risks: `security-review.md`.
+
+## Known gaps (tracked)
 
 - Rate-limit store is per-process (Redis store needed when scaling out).
 - No MFA enforcement yet (Supabase supports TOTP; to be exposed in settings).
-- Data-retention policy configuration and hard-deletion jobs are not implemented yet.
+- Retention for calls, messages and recordings is not configurable yet.
 - Terms of Service / Privacy Policy documents referenced at sign-up still need to be written.
+- Website verification fetch: DNS rebinding between the address check and the fetch (low impact; see `security-review.md`).
