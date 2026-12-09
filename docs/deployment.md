@@ -3,7 +3,7 @@
 | Part | Host | Address |
 |---|---|---|
 | Landing page + dashboard (static) | Vercel | `https://aicallsathi.com` (`www` redirects to it) |
-| API (Express, scheduler, webhooks) | Render, Starter plan (always on), Singapore | `https://api.aicallsathi.com` |
+| API (Express, scheduler, webhooks) | Render, Free plan (kept awake by an uptime ping), Singapore | `https://api.aicallsathi.com` |
 | Database + Auth | Supabase (existing cloud project) | — |
 
 Config in the repo: [`render.yaml`](../render.yaml) and
@@ -23,7 +23,11 @@ Secrets are typed into each dashboard. They are never committed.
    - Razorpay keys: leave them empty until the merchant account is live. Checkout shows
      "unavailable" until they are set.
 4. After the first deploy, `https://aicallsathi-api.onrender.com/api/v1/health` should return `ok`.
-5. In **Settings → Custom Domains**, add `api.aicallsathi.com`. Render shows the DNS target (step 3).
+5. **Keep it awake (free plan):** a free service sleeps after 15 minutes without traffic. While it sleeps, the
+   scheduler stops and the first request takes about a minute, which is long enough for Twilio webhooks to fail.
+   Create a free monitor at uptimerobot.com: HTTP(s), URL `https://api.aicallsathi.com/api/v1/health`, every 5 minutes.
+   750 free hours a month is enough for one service running all the time. Switch to Starter ($7/month) for paying customers.
+6. In **Settings → Custom Domains**, add `api.aicallsathi.com`. Render shows the DNS target (step 3).
 
 ## 2. Dashboard on Vercel
 

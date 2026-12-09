@@ -5,7 +5,8 @@ services:
     name: aicallsathi-api
     runtime: node
     region: singapore
-    plan: starter
+    # free sleeps after 15 min idle; keep it awake with an uptime ping (docs/deployment.md).
+    plan: free
     branch: main
     autoDeploy: true
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @voxlead/api build
