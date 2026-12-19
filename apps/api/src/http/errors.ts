@@ -172,6 +172,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ASSIGNEE_NOT_STAFF: 'Tickets can only be assigned to AI Call Sathi staff.',
   ORGANIZATION_NOT_SUSPENDED: 'This organization is not suspended.',
   ENCRYPTION_KEY_MISSING: 'Set CREDENTIALS_ENCRYPTION_KEY on the server before storing secrets.',
+  BILLING_SETTINGS_INCOMPLETE: 'Fill in every field for this payment provider (key, secret and webhook secret), or remove it.',
+  BILLING_KEY_MODE_MISMATCH: 'These keys do not match the billing mode: use test keys for sandbox and live keys for live.',
   DEMO_SETTINGS_INCOMPLETE: 'Fill in every field (and the public API URL) before switching the demo line to live.',
   DEMO_NOT_FOUND: 'Demo request not found. Please start again.',
   SIMULATOR_NOT_ALLOWED_IN_PRODUCTION: 'The simulator is not available on a production server. Choose sandbox or live.',

@@ -9,7 +9,7 @@ import {
   type OtpTestResultDTO,
   type PlatformSettingsDTO,
 } from '@voxlead/shared-types';
-import { AlertTriangle, AudioLines, CheckCircle2, Globe, KeyRound, MessageSquareText, PhoneCall, Play, ShieldAlert, Smartphone, XCircle } from 'lucide-react';
+import { AlertTriangle, AudioLines, CheckCircle2, CreditCard, Globe, KeyRound, MessageSquareText, PhoneCall, Play, ShieldAlert, Smartphone, XCircle } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/app/AppShell';
@@ -223,6 +223,120 @@ function DemoCallCard({ s }: { s: PlatformSettingsDTO }) {
   );
 }
 
+// ------------------------------------------------------------------ subscription billing (Razorpay / Stripe)
+type BillingMode = PlatformSettingsDTO['billing']['mode'];
+const BILLING_MODES: Array<{ value: BillingMode; title: string; body: string }> = [
+  { value: 'mock', title: 'Simulated', body: 'No real payments. Checkout is simulated (development only).' },
+  { value: 'sandbox', title: 'Test mode', body: 'Razorpay / Stripe test keys. Test cards only, no real money.' },
+  { value: 'live', title: 'Live', body: 'Live keys. Customers are charged real money.' },
+];
+
+function BillingCard({ s }: { s: PlatformSettingsDTO }) {
+  const bl = s.billing;
+  const save = useSave<object>('/admin/settings/billing');
+  const clear = useSave<void>('/admin/settings/billing', 'delete');
+  const init = () => ({ mode: bl.mode, confirm: '', rzpKeyId: bl.razorpay.keyId ?? '', rzpSecret: '', rzpWebhook: '', stripeKey: '', stripeWebhook: '' });
+  const [f, setF] = React.useState(init);
+  React.useEffect(() => setF(init()), [bl.mode, bl.razorpay.keyId, bl.razorpay.keySecretHint, bl.stripe.secretKeyHint]); // eslint-disable-line react-hooks/exhaustive-deps
+  const needsConfirm = f.mode === 'live' && bl.mode !== 'live';
+  const rzpTyped = f.rzpKeyId !== (bl.razorpay.keyId ?? '') || !!f.rzpSecret || !!f.rzpWebhook;
+  const stripeTyped = !!f.stripeKey || !!f.stripeWebhook;
+  const body = () => ({
+    mode: f.mode,
+    ...(needsConfirm ? { confirm: f.confirm } : {}),
+    ...(rzpTyped ? { razorpay: { keyId: f.rzpKeyId || undefined, keySecret: f.rzpSecret || undefined, webhookSecret: f.rzpWebhook || undefined } } : {}),
+    ...(stripeTyped ? { stripe: { secretKey: f.stripeKey || undefined, webhookSecret: f.stripeWebhook || undefined } } : {}),
+  });
+  const err = save.error ?? clear.error;
+  const details = err instanceof ApiError ? (err.details as { provider?: string; missing?: string[]; expected?: string } | undefined) : undefined;
+  const saved = (hint: string | null, what: string) => (hint ? `Saved (${hint}). Leave empty to keep it.` : `${what} Stored encrypted. Never shown again.`);
+  const status = (active: boolean) => <Badge variant={active ? 'success' : 'secondary'}>{active ? 'Active' : 'Not active'}</Badge>;
+  return (
+    <Card>
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
+        <div>
+          <CardTitle className="flex items-center gap-2"><CreditCard className="size-5 text-violet-500" aria-hidden /> Subscription billing</CardTitle>
+          <CardDescription>AI Call Sathi’s <strong>own</strong> Razorpay and Stripe accounts, used to charge customers for their plan. Payments are only confirmed by signed webhooks.</CardDescription>
+        </div>
+        <div className="flex gap-1">
+          <Badge variant={bl.mode === 'live' ? 'destructive' : 'secondary'}>{BILLING_MODES.find((m) => m.value === bl.mode)?.title}</Badge>
+          <Source source={bl.source} />
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {!s.encryptionReady && <Alert variant="warning" title="CREDENTIALS_ENCRYPTION_KEY is not set on the server, so billing secrets cannot be stored." />}
+        {err && (
+          <Alert variant="destructive" title={errorMessage(err)}>
+            {details?.missing?.length ? `${details.provider}: missing ${details.missing.join(', ')}` : details?.expected ? `${details.provider}: expected keys starting with ${details.expected}` : null}
+          </Alert>
+        )}
+        <div className={cn('grid gap-2', s.production ? 'sm:grid-cols-2' : 'sm:grid-cols-3')} role="radiogroup" aria-label="Billing mode">
+          {BILLING_MODES.filter((m) => !(s.production && m.value === 'mock')).map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              role="radio"
+              aria-checked={f.mode === m.value}
+              onClick={() => setF({ ...f, mode: m.value })}
+              className={cn('rounded-xl border p-3 text-left transition-colors', f.mode === m.value ? 'border-violet-600 bg-violet-500/10 ring-1 ring-violet-600' : 'hover:bg-muted/50', m.value === 'live' && f.mode === m.value && 'border-destructive bg-destructive/10 ring-destructive')}
+            >
+              <span className="block font-medium">{m.title}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{m.body}</span>
+            </button>
+          ))}
+        </div>
+
+        <fieldset className="space-y-3 rounded-xl border p-3">
+          <legend className="flex items-center gap-2 px-1 text-sm font-medium">Razorpay (India, INR) {status(bl.razorpay.active)}</legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <FormField id="rzp-key" label="Razorpay key id">
+              <Input placeholder={f.mode === 'live' ? 'rzp_live_…' : 'rzp_test_…'} value={f.rzpKeyId} onChange={(e) => setF({ ...f, rzpKeyId: e.target.value.trim() })} autoComplete="off" />
+            </FormField>
+            <FormField id="rzp-secret" label="Razorpay key secret" description={saved(bl.razorpay.keySecretHint, 'Razorpay → Settings → API keys.')}>
+              <Input type="password" placeholder={bl.razorpay.keySecretHint ?? ''} value={f.rzpSecret} onChange={(e) => setF({ ...f, rzpSecret: e.target.value.trim() })} autoComplete="new-password" />
+            </FormField>
+            <FormField id="rzp-webhook" label="Razorpay webhook secret" description={saved(bl.razorpay.webhookSecretHint, 'The secret you typed when adding the webhook.')}>
+              <Input type="password" placeholder={bl.razorpay.webhookSecretHint ?? ''} value={f.rzpWebhook} onChange={(e) => setF({ ...f, rzpWebhook: e.target.value.trim() })} autoComplete="new-password" />
+            </FormField>
+          </div>
+          {bl.razorpay.webhookUrl && <p className="text-xs text-muted-foreground">Webhook URL for Razorpay: <code className="break-all">{bl.razorpay.webhookUrl}</code></p>}
+          {bl.razorpay.source === 'admin' && <Button variant="ghost" size="sm" onClick={() => save.mutate({ mode: f.mode, ...(needsConfirm ? { confirm: f.confirm } : {}), razorpay: null })}>Remove Razorpay keys</Button>}
+        </fieldset>
+
+        <fieldset className="space-y-3 rounded-xl border p-3">
+          <legend className="flex items-center gap-2 px-1 text-sm font-medium">Stripe (international) {status(bl.stripe.active)}</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormField id="stripe-key" label="Stripe secret key" description={saved(bl.stripe.secretKeyHint, 'Stripe → Developers → API keys.')}>
+              <Input type="password" placeholder={bl.stripe.secretKeyHint ?? (f.mode === 'live' ? 'sk_live_…' : 'sk_test_…')} value={f.stripeKey} onChange={(e) => setF({ ...f, stripeKey: e.target.value.trim() })} autoComplete="new-password" />
+            </FormField>
+            <FormField id="stripe-webhook" label="Stripe webhook signing secret" description={saved(bl.stripe.webhookSecretHint, 'Stripe → Developers → Webhooks (whsec_…).')}>
+              <Input type="password" placeholder={bl.stripe.webhookSecretHint ?? 'whsec_…'} value={f.stripeWebhook} onChange={(e) => setF({ ...f, stripeWebhook: e.target.value.trim() })} autoComplete="new-password" />
+            </FormField>
+          </div>
+          {bl.stripe.webhookUrl && <p className="text-xs text-muted-foreground">Webhook URL for Stripe: <code className="break-all">{bl.stripe.webhookUrl}</code></p>}
+          {bl.stripe.source === 'admin' && <Button variant="ghost" size="sm" onClick={() => save.mutate({ mode: f.mode, ...(needsConfirm ? { confirm: f.confirm } : {}), stripe: null })}>Remove Stripe keys</Button>}
+        </fieldset>
+
+        {needsConfirm && (
+          <FormField id="billing-confirm" label="Type LIVE to charge real money">
+            <Input value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} placeholder="LIVE" className="max-w-40" />
+          </FormField>
+        )}
+        <div className="flex flex-wrap justify-between gap-2">
+          <div>{bl.source === 'admin' && <Button variant="ghost" loading={clear.isPending} onClick={() => clear.mutate()}>Use .env ({bl.envDefault})</Button>}</div>
+          <Button variant={f.mode === 'live' ? 'destructive' : 'default'} disabled={needsConfirm && f.confirm !== 'LIVE'} loading={save.isPending} onClick={() => save.mutate(body(), { onSuccess: () => setF((x) => ({ ...x, confirm: '', rzpSecret: '', rzpWebhook: '', stripeKey: '', stripeWebhook: '' })) })}>
+            Save billing
+          </Button>
+        </div>
+        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <KeyRound className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          Test keys only work in test mode and live keys only in live mode. Add the webhook URL at the provider, then do one real payment and refund before inviting customers.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
 // ------------------------------------------------------------------ SMS codes (MSG91)
 function OtpSmsCard({ s }: { s: PlatformSettingsDTO }) {
   const o = s.otpSms;
@@ -405,6 +519,7 @@ export function AdminSettingsPage() {
       <PageHeader title="Platform settings" description="Manage AI Call Sathi’s environment and connections here instead of editing .env. Changes apply immediately and are recorded in the audit log." />
       <IntegrationModeCard s={s} />
       <PublicUrlCard s={s} />
+      <BillingCard s={s} />
       <DemoCallCard s={s} />
       <OtpSmsCard s={s} />
       <DemoVoiceCard s={s} />

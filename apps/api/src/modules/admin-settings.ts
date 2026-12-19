@@ -1,19 +1,19 @@
 /**
  * Superadmin → Platform settings: integration environment, public API URL and the
  * landing demo-call line (VoxLead's own Twilio), its voice (Sarvam) and the SMS code
- * sender (MSG91 or Twilio Verify). Changes apply immediately, are
+ * sender (MSG91 or Twilio Verify) and subscription billing keys. Changes apply immediately, are
  * audit-logged, and secrets are write-only (stored encrypted, never returned).
  */
 import { withServiceContext, type Queryable } from '@voxlead/database';
 import type { DemoCallTestResultDTO, DemoVoiceTestResultDTO, OtpTestResultDTO, PlatformSettingsDTO } from '@voxlead/shared-types';
-import { demoCallSettingSchema, demoTestersSettingSchema, demoVoiceSettingSchema, demoVoiceTestSchema, integrationModeSettingSchema, otpSmsSettingSchema, otpTestSchema, publicUrlSettingSchema } from '@voxlead/validation';
+import { billingSettingSchema, demoCallSettingSchema, demoTestersSettingSchema, demoVoiceSettingSchema, demoVoiceTestSchema, integrationModeSettingSchema, otpSmsSettingSchema, otpTestSchema, publicUrlSettingSchema } from '@voxlead/validation';
 import { isProduction } from '../config.js';
 import { msg91SendOtp } from '../demo-call/msg91.js';
 import { sarvamSpeak } from '../demo-call/sarvam.js';
 import { DEMO_LIMITS, demoLines } from '../demo-call/service.js';
 import { HttpError, messageFor } from '../http/errors.js';
 import { defineRoute, type HandlerContext } from '../http/route.js';
-import { applySettings, currentDemoCreds, currentOtpCreds, currentVoiceKey, encryptOtpKey, encryptToken, encryptVoiceKey, readRows, settingsView } from '../platform/settings.js';
+import { applySettings, billingKeyPrefix, currentBillingRow, currentDemoCreds, currentOtpCreds, currentVoiceKey, encryptBillingSecrets, encryptOtpKey, encryptToken, encryptVoiceKey, readRows, settingsView, type BillingSecrets } from '../platform/settings.js';
 
 type Ctx = HandlerContext<any, any>;
 const fail = (status: number, code: string, details?: unknown) => new HttpError(status, code, messageFor(code), details);
@@ -176,6 +176,73 @@ export const adminSettingsRoutes = [
       const data: DemoVoiceTestResultDTO = 'audio' in r ? { ok: true, audio: r.audio.toString('base64') } : { ok: false, error: r.error };
       return { data };
     },
+  }),
+  defineRoute({
+    method: 'put',
+    path: `${B}/billing`,
+    summary: 'Subscription billing: mode and AI Call Sathi’s own Razorpay / Stripe keys (secrets write-only). Live needs confirm = "LIVE".',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    body: billingSettingSchema,
+    responses: { 200: 'PlatformSettingsDTO', 422: 'Incomplete / keys do not match the mode / not confirmed' },
+    handler: async (ctx) => {
+      const b = ctx.body;
+      const cfg = ctx.deps.config;
+      if (b.mode === 'mock' && isProduction(cfg)) throw fail(422, 'SIMULATOR_NOT_ALLOWED_IN_PRODUCTION');
+      if (b.mode === 'live' && cfg.billing.mode !== 'live' && b.confirm !== 'LIVE') throw fail(422, 'LIVE_CONFIRMATION_REQUIRED');
+      const typed = [b.razorpay?.keySecret, b.razorpay?.webhookSecret, b.stripe?.secretKey, b.stripe?.webhookSecret].some(Boolean);
+      if (typed && !cfg.credentialsKeyring) throw fail(422, 'ENCRYPTION_KEY_MISSING');
+
+      // Merge with what is saved: omitted secrets are kept, null removes a provider.
+      const stored = currentBillingRow(cfg, await svc(ctx, readRows));
+      const secrets: BillingSecrets = { ...(stored?.secrets ?? {}) };
+      let razorpayKeyId = stored?.razorpayKeyId;
+      if (b.razorpay === null) {
+        razorpayKeyId = undefined;
+        delete secrets.razorpayKeySecret;
+        delete secrets.razorpayWebhookSecret;
+      } else if (b.razorpay) {
+        razorpayKeyId = b.razorpay.keyId ?? razorpayKeyId;
+        if (b.razorpay.keySecret) secrets.razorpayKeySecret = b.razorpay.keySecret;
+        if (b.razorpay.webhookSecret) secrets.razorpayWebhookSecret = b.razorpay.webhookSecret;
+      }
+      if (b.stripe === null) {
+        delete secrets.stripeSecretKey;
+        delete secrets.stripeWebhookSecret;
+      } else if (b.stripe) {
+        if (b.stripe.secretKey) secrets.stripeSecretKey = b.stripe.secretKey;
+        if (b.stripe.webhookSecret) secrets.stripeWebhookSecret = b.stripe.webhookSecret;
+      }
+
+      // A provider is either complete or absent; its keys must match the mode.
+      const rzpFields = { keyId: razorpayKeyId, keySecret: secrets.razorpayKeySecret, webhookSecret: secrets.razorpayWebhookSecret };
+      const stripeFields = { secretKey: secrets.stripeSecretKey, webhookSecret: secrets.stripeWebhookSecret };
+      for (const [provider, fields] of [['razorpay', rzpFields], ['stripe', stripeFields]] as const) {
+        const missing = Object.entries(fields).filter(([, v]) => !v).map(([k]) => k);
+        if (missing.length && missing.length < Object.keys(fields).length) throw fail(422, 'BILLING_SETTINGS_INCOMPLETE', { provider, missing });
+      }
+      if (b.mode !== 'mock') {
+        const pre = billingKeyPrefix(b.mode);
+        if (razorpayKeyId && !razorpayKeyId.startsWith(pre.razorpay)) throw fail(422, 'BILLING_KEY_MODE_MISMATCH', { provider: 'razorpay', expected: pre.razorpay });
+        if (secrets.stripeSecretKey && !secrets.stripeSecretKey.startsWith(pre.stripe)) throw fail(422, 'BILLING_KEY_MODE_MISMATCH', { provider: 'stripe', expected: pre.stripe });
+      }
+
+      const hasSecrets = Object.values(secrets).some(Boolean);
+      const secret = hasSecrets ? encryptBillingSecrets(cfg, secrets) : null;
+      const meta = { mode: b.mode, razorpay: b.razorpay === null ? 'removed' : b.razorpay ? 'updated' : 'unchanged', stripe: b.stripe === null ? 'removed' : b.stripe ? 'updated' : 'unchanged' };
+      return { data: await save(ctx, 'billing', { mode: b.mode, ...(razorpayKeyId ? { razorpayKeyId } : {}) }, meta, secret) };
+    },
+  }),
+  defineRoute({
+    method: 'delete',
+    path: `${B}/billing`,
+    summary: 'Forget the admin billing settings (falls back to .env)',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    responses: { 200: 'PlatformSettingsDTO' },
+    handler: async (ctx) => ({ data: await save(ctx, 'billing', null, { cleared: true }) }),
   }),
   defineRoute({
     method: 'put',

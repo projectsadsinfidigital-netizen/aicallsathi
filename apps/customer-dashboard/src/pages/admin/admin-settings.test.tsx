@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PlatformSettingsDTO } from '@voxlead/shared-types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +16,13 @@ const settings: PlatformSettingsDTO = {
   demoTesters: { numbers: [], ignoreHours: false, skipDailyLimits: false },
   demoVoice: { enabled: false, source: 'env', apiKeyHint: null, speaker: 'priya' },
   otpSms: { provider: 'twilio', source: 'env', enabled: false, authKeyHint: null, templateId: null },
+  billing: {
+    mode: 'sandbox',
+    source: 'env',
+    envDefault: 'sandbox',
+    razorpay: { source: 'env', keyId: null, keySecretHint: null, webhookSecretHint: null, active: false, webhookUrl: 'https://api.test/api/v1/webhooks/razorpay' },
+    stripe: { source: 'env', secretKeyHint: null, webhookSecretHint: null, active: false, webhookUrl: null },
+  },
   updatedAt: null,
 };
 const sent: Array<{ method: string; path: string; body: unknown }> = [];
@@ -48,7 +55,7 @@ describe('AdminSettingsPage', { timeout: 30_000 }, () => {
     await userEvent.click(await screen.findByRole('radio', { name: /Sandbox \/ trial/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save environment' }));
     await vi.waitFor(() => expect(sent[0]).toEqual({ method: 'PUT', path: '/admin/settings/integration-mode', body: { mode: 'sandbox' } }));
-    await userEvent.click(screen.getByRole('radio', { name: /^Live/ }));
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Integration environment' })).getByRole('radio', { name: /^Live/ }));
     expect(screen.getByRole('button', { name: 'Save environment' })).toBeDisabled();
     await userEvent.type(screen.getByLabelText('Type LIVE to confirm'), 'LIVE');
     expect(screen.getByRole('button', { name: 'Save environment' })).toBeEnabled();
@@ -100,5 +107,23 @@ describe('AdminSettingsPage', { timeout: 30_000 }, () => {
     await vi.waitFor(() =>
       expect(sent.at(-1)).toEqual({ method: 'PUT', path: '/admin/settings/otp', body: { enabled: true, authKey: 'msg91TypedKey0001234', templateId: '6512ab34cd56ef7890123456' } }),
     );
+  });
+
+  it('billing: secrets are password fields, only typed values are sent, live needs typing LIVE', async () => {
+    render();
+    expect(await screen.findByText('https://api.test/api/v1/webhooks/razorpay')).toBeInTheDocument();
+    expect(screen.getByLabelText('Razorpay key secret')).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('Stripe secret key')).toHaveAttribute('type', 'password');
+    await userEvent.type(screen.getByLabelText('Razorpay key id'), 'rzp_test_AbCdEf12345678');
+    await userEvent.type(screen.getByLabelText('Razorpay key secret'), 'rzpTestSecretValue7777');
+    await userEvent.type(screen.getByLabelText('Razorpay webhook secret'), 'rzp-webhook-secret-5555');
+    await userEvent.click(screen.getByRole('button', { name: 'Save billing' }));
+    await vi.waitFor(() =>
+      expect(sent.at(-1)).toEqual({ method: 'PUT', path: '/admin/settings/billing', body: { mode: 'sandbox', razorpay: { keyId: 'rzp_test_AbCdEf12345678', keySecret: 'rzpTestSecretValue7777', webhookSecret: 'rzp-webhook-secret-5555' } } }),
+    );
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Billing mode' })).getByRole('radio', { name: /^Live/ }));
+    expect(screen.getByRole('button', { name: 'Save billing' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Type LIVE to charge real money'), 'LIVE');
+    expect(screen.getByRole('button', { name: 'Save billing' })).toBeEnabled();
   });
 });

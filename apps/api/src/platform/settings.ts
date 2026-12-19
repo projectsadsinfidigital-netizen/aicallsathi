@@ -1,24 +1,25 @@
 /**
  * Platform settings managed by Superadmins in the admin panel. Stored rows
  * override the matching .env values (integration mode, public API URL and the
- * landing demo-call line); without a row, .env applies. The live config object
+ * landing demo-call line, OTP sender, subscription billing keys); without a row, .env applies. The live config object
  * is updated in place, so every request sees the current values.
  * The Twilio auth token is stored encrypted and never returned.
  */
 import { withServiceContext, type Database, type Queryable } from '@voxlead/database';
 import { SARVAM_DEFAULT_SPEAKER, type PlatformSettingsDTO } from '@voxlead/shared-types';
-import { isProduction, type ApiConfig, type DemoCallConfig } from '../config.js';
+import { createProviderRegistry, type ProviderRegistry } from '../billing/providers/index.js';
+import { isProduction, type ApiConfig, type BillingConfig, type DemoCallConfig } from '../config.js';
 import { decryptCredentials, encryptCredentials, maskSecret, type EncryptedBlob } from '../integrations/crypto.js';
 
 type Row = { key: string; value: Record<string, any>; secret: EncryptedBlob | null; updated_at: string };
-type Baseline = { integrationMode: ApiConfig['integrationMode']; publicApiUrl?: string; demoCall: DemoCallConfig; sarvam?: ApiConfig['sarvam']; otpSms?: ApiConfig['otpSms'] };
+type Baseline = { integrationMode: ApiConfig['integrationMode']; publicApiUrl?: string; demoCall: DemoCallConfig; sarvam?: ApiConfig['sarvam']; otpSms?: ApiConfig['otpSms']; billing: BillingConfig };
 
 /** The .env values, captured once per config object before any override. */
 const baselines = new WeakMap<ApiConfig, Baseline>();
 function baseline(config: ApiConfig): Baseline {
   let b = baselines.get(config);
   if (!b) {
-    b = { integrationMode: config.integrationMode, publicApiUrl: config.voice.publicApiUrl, demoCall: { ...config.demoCall, twilio: config.demoCall.twilio && { ...config.demoCall.twilio } }, sarvam: config.sarvam && { ...config.sarvam }, otpSms: config.otpSms && { ...config.otpSms } };
+    b = { integrationMode: config.integrationMode, publicApiUrl: config.voice.publicApiUrl, demoCall: { ...config.demoCall, twilio: config.demoCall.twilio && { ...config.demoCall.twilio } }, sarvam: config.sarvam && { ...config.sarvam }, otpSms: config.otpSms && { ...config.otpSms }, billing: structuredClone(config.billing) };
     baselines.set(config, b);
   }
   return b;
@@ -95,11 +96,88 @@ export function currentOtpCreds(config: ApiConfig, rows: Row[]) {
   return { authKey: o?.authKey, templateId: o?.templateId };
 }
 
+// ------------------------------------------------------------------ subscription billing (Razorpay / Stripe)
+const AAD_BILLING = 'billing';
+export type BillingSecrets = { razorpayKeySecret?: string; razorpayWebhookSecret?: string; stripeSecretKey?: string; stripeWebhookSecret?: string };
+type BillingMode = BillingConfig['mode'];
+
+/** The admin row for billing, with the secrets decrypted when possible. */
+function billingFromRow(config: ApiConfig, row: Row | undefined) {
+  if (!row) return null;
+  let secrets: BillingSecrets = {};
+  let unreadable = false;
+  if (row.secret) {
+    try {
+      secrets = config.credentialsKeyring ? (decryptCredentials(row.secret, config.credentialsKeyring, AAD_ORG, AAD_BILLING) as BillingSecrets) : {};
+      unreadable = !config.credentialsKeyring;
+    } catch {
+      unreadable = true;
+    }
+  }
+  return { mode: row.value.mode as BillingMode | undefined, razorpayKeyId: row.value.razorpayKeyId as string | undefined, secrets, unreadable };
+}
+
+export function encryptBillingSecrets(config: ApiConfig, secrets: BillingSecrets): EncryptedBlob {
+  if (!config.credentialsKeyring) throw new Error('no keyring');
+  return encryptCredentials(secrets, config.credentialsKeyring, AAD_ORG, AAD_BILLING);
+}
+
+/** What is saved in the admin panel for billing (secrets decrypted; for merging partial updates). */
+export function currentBillingRow(config: ApiConfig, rows: Row[]) {
+  return billingFromRow(config, rows.find((r) => r.key === 'billing'));
+}
+
+/** Key prefixes that must match the billing mode, so test keys never run live (and vice versa). */
+export const billingKeyPrefix = (mode: BillingMode) => ({ razorpay: mode === 'live' ? 'rzp_live_' : 'rzp_test_', stripe: mode === 'live' ? 'sk_live_' : 'sk_test_' });
+
+/** Billing config from the admin row on top of .env: per provider, complete admin keys win. */
+function resolveBilling(config: ApiConfig, b: Baseline, row: ReturnType<typeof billingFromRow>, warnings: string[]): BillingConfig {
+  if (!row) return structuredClone(b.billing);
+  let mode = row.mode ?? b.billing.mode;
+  if (mode === 'mock' && isProduction(config)) {
+    warnings.push('Billing mode "mock" is stored but not allowed in production; using the .env value.');
+    mode = b.billing.mode;
+  }
+  const next: BillingConfig = { ...b.billing, mode, razorpay: undefined, stripe: undefined };
+  if (mode === 'mock') return next;
+  const pre = billingKeyPrefix(mode);
+  const s = row.secrets;
+  const rzp = row.razorpayKeyId && s.razorpayKeySecret && s.razorpayWebhookSecret ? { keyId: row.razorpayKeyId, keySecret: s.razorpayKeySecret, webhookSecret: s.razorpayWebhookSecret } : b.billing.razorpay;
+  if (rzp) {
+    if (rzp.keyId.startsWith(pre.razorpay)) next.razorpay = rzp;
+    else warnings.push(`Razorpay key id does not start with "${pre.razorpay}" for billing mode ${mode}; Razorpay is unavailable.`);
+  }
+  const stripe = s.stripeSecretKey && s.stripeWebhookSecret ? { secretKey: s.stripeSecretKey, webhookSecret: s.stripeWebhookSecret } : b.billing.stripe;
+  if (stripe) {
+    if (stripe.secretKey.startsWith(pre.stripe)) next.stripe = stripe;
+    else warnings.push(`Stripe secret key does not start with "${pre.stripe}" for billing mode ${mode}; Stripe is unavailable.`);
+  }
+  if (row.unreadable) warnings.push('Stored billing secrets cannot be decrypted (encryption key changed?); using .env keys where available.');
+  return next;
+}
+
+/** Payment-provider registries built from config (app.ts); rebuilt in place when billing settings change. */
+const registries = new WeakMap<ApiConfig, ProviderRegistry>();
+export function attachBillingRegistry(config: ApiConfig, registry: ProviderRegistry) {
+  registries.set(config, registry);
+}
+function syncRegistry(config: ApiConfig) {
+  const reg = registries.get(config);
+  if (!reg) return;
+  for (const k of Object.keys(reg)) delete reg[k as keyof ProviderRegistry];
+  Object.assign(reg, createProviderRegistry(config.billing));
+}
+
 /** Applies stored settings on top of the .env baseline (in place). Returns warnings. */
 export function applySettings(config: ApiConfig, rows: Row[]): string[] {
   const b = baseline(config);
   const by = new Map(rows.map((r) => [r.key, r]));
   const warnings: string[] = [];
+  const billing = resolveBilling(config, b, billingFromRow(config, by.get('billing')), warnings);
+  if (JSON.stringify(billing) !== JSON.stringify(config.billing)) {
+    config.billing = billing;
+    syncRegistry(config);
+  }
   // OTP sender first: with MSG91 on, the demo line does not need a Twilio Verify service.
   const o = otpFromRow(config, by.get('otp_sms'));
   if (!o) config.otpSms = b.otpSms;
@@ -209,6 +287,37 @@ export function settingsView(config: ApiConfig, rows: Row[]): PlatformSettingsDT
         enabled: !!o?.enabled,
         authKeyHint: o?.authKey ? maskSecret(o.authKey) : o?.hasSecret ? '•••• (cannot decrypt)' : null,
         templateId: o?.templateId ?? null,
+      };
+    })(),
+    billing: (() => {
+      const r = billingFromRow(config, by.get('billing'));
+      const hint = (v?: string) => (v ? maskSecret(v) : null);
+      const base = config.voice.publicApiUrl;
+      const cur = config.billing;
+      // Shows what is saved here, or what .env provides when nothing is saved for that provider.
+      const rzpAdmin = !!(r?.razorpayKeyId || r?.secrets.razorpayKeySecret);
+      const stripeAdmin = !!r?.secrets.stripeSecretKey;
+      const rzpEnv = b.billing.razorpay;
+      const stripeEnv = b.billing.stripe;
+      return {
+        mode: cur.mode,
+        source: r?.mode ? ('admin' as const) : ('env' as const),
+        envDefault: b.billing.mode,
+        razorpay: {
+          source: rzpAdmin ? ('admin' as const) : ('env' as const),
+          keyId: (rzpAdmin ? r?.razorpayKeyId : rzpEnv?.keyId) ?? null,
+          keySecretHint: hint(rzpAdmin ? r?.secrets.razorpayKeySecret : rzpEnv?.keySecret),
+          webhookSecretHint: hint(rzpAdmin ? r?.secrets.razorpayWebhookSecret : rzpEnv?.webhookSecret),
+          active: !!cur.razorpay,
+          webhookUrl: base ? `${base}/api/v1/webhooks/razorpay` : null,
+        },
+        stripe: {
+          source: stripeAdmin ? ('admin' as const) : ('env' as const),
+          secretKeyHint: hint(stripeAdmin ? r?.secrets.stripeSecretKey : stripeEnv?.secretKey),
+          webhookSecretHint: hint(stripeAdmin ? r?.secrets.stripeWebhookSecret : stripeEnv?.webhookSecret),
+          active: !!cur.stripe,
+          webhookUrl: base ? `${base}/api/v1/webhooks/stripe` : null,
+        },
       };
     })(),
     updatedAt: latest ? new Date(latest).toISOString() : null,

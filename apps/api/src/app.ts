@@ -9,6 +9,7 @@ import { HttpError, messageFor } from './http/errors.js';
 import { requestId } from './http/middleware.js';
 import { buildRouter, type RouteDef } from './http/route.js';
 import { createProviderRegistry } from './billing/providers/index.js';
+import { attachBillingRegistry } from './platform/settings.js';
 import { BillingService } from './billing/service.js';
 import { adminBillingRoutes } from './modules/admin-billing.js';
 import { auditRoutes } from './modules/audit.js';
@@ -108,6 +109,8 @@ export const allRoutes: RouteDef[] = [
 
 export function createApp(inputDeps: AppDeps): Express {
   const billingProviders = inputDeps.billingProviders ?? createProviderRegistry(inputDeps.config.billing);
+  // Built from config: Superadmin billing-key changes rebuild it in place (platform/settings.ts).
+  if (!inputDeps.billingProviders) attachBillingRegistry(inputDeps.config, billingProviders);
   const deps: AppDeps = {
     ...inputDeps,
     billingProviders,

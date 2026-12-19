@@ -176,6 +176,41 @@ describe('platform settings', () => {
     // Saving without a key keeps the stored one.
     expect((await A().put('/admin/settings/otp', { enabled: false })).body.data.otpSms).toMatchObject({ provider: 'twilio', enabled: false, authKeyHint: '••••9876', templateId: MSG91_TEMPLATE });
   });
+
+  it('manages billing keys: write-only secrets, keys must match the mode, providers switch on immediately', async () => {
+    const RZP = { keyId: 'rzp_test_AbCdEf12345678', keySecret: 'rzpTestSecretValue7777', webhookSecret: 'rzp-webhook-secret-5555' };
+    const STRIPE = { secretKey: 'sk_test_51AbCdEfGhIjKlMnOp4242', webhookSecret: 'whsec_AbCdEfGhIjKlMnOp3131' };
+    const webhook = () => request(app).post('/api/v1/webhooks/razorpay').set('Content-Type', 'application/json').send('{"event":"payment.captured"}');
+    expect((await A().get('/admin/settings')).body.data.billing).toMatchObject({ mode: 'mock', source: 'env', razorpay: { active: false, keyId: null }, stripe: { active: false } });
+    const before = await webhook();
+    expect(before.status).not.toBe(200);
+    expect(before.body.error.code).not.toBe('INVALID_SIGNATURE');
+
+    expect((await A(userT).put('/admin/settings/billing', { mode: 'sandbox', razorpay: RZP })).status).toBe(403);
+    // Incomplete provider, wrong key for the mode, live without confirmation.
+    expect((await A().put('/admin/settings/billing', { mode: 'sandbox', razorpay: { keyId: RZP.keyId } })).body.error).toMatchObject({ code: 'BILLING_SETTINGS_INCOMPLETE', details: { provider: 'razorpay', missing: ['keySecret', 'webhookSecret'] } });
+    expect((await A().put('/admin/settings/billing', { mode: 'live', confirm: 'LIVE', razorpay: RZP })).body.error).toMatchObject({ code: 'BILLING_KEY_MODE_MISMATCH', details: { provider: 'razorpay', expected: 'rzp_live_' } });
+    expect((await A().put('/admin/settings/billing', { mode: 'live' })).body.error.code).toBe('LIVE_CONFIRMATION_REQUIRED');
+
+    const res = await A().put('/admin/settings/billing', { mode: 'sandbox', razorpay: RZP, stripe: STRIPE });
+    expect(res.status).toBe(200);
+    expect(res.body.data.billing).toMatchObject({
+      mode: 'sandbox',
+      source: 'admin',
+      razorpay: { source: 'admin', keyId: RZP.keyId, keySecretHint: '••••7777', webhookSecretHint: '••••5555', active: true, webhookUrl: 'https://tunnel.example.test/api/v1/webhooks/razorpay' },
+      stripe: { source: 'admin', secretKeyHint: '••••4242', webhookSecretHint: '••••3131', active: true },
+    });
+    const text = JSON.stringify(res.body) + JSON.stringify((await db.query(`select value, secret from public.platform_settings where key = 'billing'`)).rows);
+    for (const secret of [RZP.keySecret, RZP.webhookSecret, STRIPE.secretKey, STRIPE.webhookSecret]) expect(text).not.toContain(secret);
+    // The live Razorpay provider now checks webhook signatures (no restart).
+    expect((await webhook()).body.error.code).toBe('INVALID_SIGNATURE');
+
+    // Saving without secrets keeps them; null removes a provider; delete returns to .env.
+    expect((await A().put('/admin/settings/billing', { mode: 'sandbox' })).body.data.billing.razorpay).toMatchObject({ keySecretHint: '••••7777', active: true });
+    expect((await A().put('/admin/settings/billing', { mode: 'sandbox', stripe: null })).body.data.billing.stripe).toMatchObject({ source: 'env', secretKeyHint: null, active: false });
+    expect((await A().delete('/admin/settings/billing')).body.data.billing).toMatchObject({ mode: 'mock', source: 'env', razorpay: { active: false } });
+    expect((await webhook()).body.error.code).not.toBe('INVALID_SIGNATURE');
+  });
 });
 
 // Builds a second database from all migrations; slow on busy machines.

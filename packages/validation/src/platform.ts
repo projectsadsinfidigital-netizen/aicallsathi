@@ -88,6 +88,31 @@ export const demoVoiceTestSchema = z.object({
   apiKey: z.preprocess(emptyToUndef, z.string().trim().min(8).max(200).optional()),
 });
 
+const secretField = (min: number) => z.preprocess(emptyToUndef, z.string().trim().min(min).max(255).optional());
+/**
+ * Subscription billing (AI Call Sathi's own Razorpay / Stripe). Omitted secrets keep the
+ * stored ones; a provider set to null removes its saved keys. Live needs confirm = "LIVE".
+ */
+export const billingSettingSchema = z.object({
+    mode: z.enum(['mock', 'sandbox', 'live']),
+    confirm: z.string().optional(),
+    razorpay: z
+      .object({
+        keyId: z.preprocess(emptyToUndef, z.string().trim().regex(/^rzp_(test|live)_[A-Za-z0-9]{8,32}$/, 'Razorpay key id starts with rzp_test_ or rzp_live_').optional()),
+        keySecret: secretField(16),
+        webhookSecret: secretField(8),
+      })
+      .nullable()
+      .optional(),
+    stripe: z
+      .object({
+        secretKey: z.preprocess(emptyToUndef, z.string().trim().regex(/^sk_(test|live)_[A-Za-z0-9]{16,255}$/, 'Stripe secret key starts with sk_test_ or sk_live_').optional()),
+        webhookSecret: z.preprocess(emptyToUndef, z.string().trim().regex(/^whsec_[A-Za-z0-9]{16,255}$/, 'Stripe webhook secret starts with whsec_').optional()),
+      })
+      .nullable()
+      .optional(),
+  });
+
 /** MSG91 OTP SMS (AI Call Sathi's own account). Omit authKey to keep the stored one. */
 export const otpSmsSettingSchema = z.object({
   enabled: z.boolean(),

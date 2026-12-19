@@ -187,6 +187,14 @@ export interface PlatformSettingsDTO {
     authKeyHint: string | null;
     templateId: string | null;
   };
+  /** AI Call Sathi's own subscription billing (Razorpay / Stripe). Secrets: last 4 characters only. */
+  billing: {
+    mode: 'mock' | 'sandbox' | 'live';
+    source: SettingSource;
+    envDefault: 'mock' | 'sandbox' | 'live';
+    razorpay: { source: SettingSource; keyId: string | null; keySecretHint: string | null; webhookSecretHint: string | null; active: boolean; webhookUrl: string | null };
+    stripe: { source: SettingSource; secretKeyHint: string | null; webhookSecretHint: string | null; active: boolean; webhookUrl: string | null };
+  };
   updatedAt: string | null;
 }
 
