@@ -15,13 +15,14 @@ import { HttpError, messageFor } from '../http/errors.js';
 import { readCredentials } from '../integrations/credentials.js';
 import { allowedEnvironments } from '../modules/integrations.js';
 import { extractionToLeadPatch } from '../modules/agents.js';
-import { checkVoiceCommunication } from '../automation/guard.js';
+import { CALLING_PROVIDERS, checkVoiceCommunication } from '../automation/guard.js';
+import { createExotelCall, exotelCallbackToken } from './exotel.js';
 import { createTwilioCall } from './twilio.js';
 
 type Row = Record<string, any>;
 const fail = (status: number, code: string, details?: unknown) => new HttpError(status, code, messageFor(code), details);
 const RANK: Record<CallStatus, number> = { queued: 0, initiated: 1, ringing: 2, in_progress: 3, completed: 9, busy: 9, no_answer: 9, failed: 9, canceled: 9 };
-export const CALLING_PROVIDERS = ['mock', 'twilio'];
+export { CALLING_PROVIDERS } from '../automation/guard.js';
 
 export interface VoiceDeps {
   db: Database;
@@ -86,6 +87,7 @@ export class VoiceService {
       const num = (await tx.query<Row>(`select * from public.phone_numbers where id = $1 and provider_account_id = $2 and status = 'active' and voice_enabled`, [input.fromNumberId, acc.id])).rows[0];
       if (!num) throw fail(422, 'INVALID_FROM_NUMBER');
       if (acc.provider !== 'mock' && !this.d.config.voice.publicApiUrl) throw fail(503, 'PUBLIC_API_URL_REQUIRED');
+      if (acc.provider === 'exotel' && !acc.config?.appId) throw fail(422, 'EXOTEL_FLOW_REQUIRED');
       // Serialize per organization, then enforce the concurrency cap.
       await tx.query(`select 1 from public.organizations where id = $1 for update`, [actor.orgId]);
       // Calls with no final provider status after 2 hours are closed as failed (never as completed).
@@ -164,6 +166,29 @@ export class VoiceService {
         }
       });
       if (!res.ok) this.d.logger.warn({ callId: prepared.call.id, status: res.status }, 'Twilio refused the call');
+    }
+    if (prepared.acc.provider === 'exotel') {
+      const c = prepared.acc.config as Record<string, string>;
+      const creds = { accountSid: c.accountSid!, region: c.region, apiKey: prepared.creds!.apiKey!, apiToken: prepared.creds!.apiToken! };
+      const statusUrl = `${this.d.config.voice.publicApiUrl}/api/v1/webhooks/voice/exotel/calls/${prepared.call.id}/status/${exotelCallbackToken(creds.apiToken, prepared.call.id)}`;
+      const res = await createExotelCall(this.d.fetch, creds, {
+        to: prepared.call.to_number,
+        callerId: prepared.call.from_number,
+        appId: c.appId!,
+        statusUrl,
+        record: config.disclosures.recordingEnabled,
+        callId: prepared.call.id,
+      });
+      await this.tx(actor.meta, actor.userId, async (tx) => {
+        if (res.ok) {
+          await tx.query(`update public.calls set provider_call_id = $2 where id = $1`, [prepared.call.id, res.sid]);
+          await addEvent(tx, prepared.call, 'provider', 'call.accepted_by_provider', res.status, { callSid: res.sid });
+        } else {
+          await tx.query(`update public.calls set failure_reason = $2 where id = $1`, [prepared.call.id, res.message]);
+          await this.applyStatus(tx, prepared.call.id, 'failed', { source: 'provider', payload: { httpStatus: res.status, message: res.message } });
+        }
+      });
+      if (!res.ok) this.d.logger.warn({ callId: prepared.call.id, status: res.status }, 'Exotel refused the call');
     }
     return prepared.call.id;
   }

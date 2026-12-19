@@ -17,7 +17,7 @@ import { MESSAGING_PROVIDERS } from '../integrations/providers.js';
 import { allowedEnvironments } from '../modules/integrations.js';
 import { inWindow } from './time.js';
 
-export const CALLING_PROVIDERS = ['mock', 'twilio'];
+export const CALLING_PROVIDERS = ['mock', 'twilio', 'exotel'];
 
 export interface GuardInput {
   orgId: string;

@@ -98,6 +98,7 @@ function validateFields(p: ProviderAdapter, credentials: Record<string, string>,
     else plain[f.key] = v;
   }
   if (p.key === 'twilio' && plain.accountSid && !/^AC[0-9a-fA-F]{32}$/.test(plain.accountSid)) throw fail(422, 'INVALID_FIELD', { field: 'accountSid' });
+  if (p.key === 'exotel' && plain.appId && !/^\d{1,12}$/.test(plain.appId)) throw fail(422, 'INVALID_FIELD', { field: 'appId' });
   return { secrets, plain };
 }
 

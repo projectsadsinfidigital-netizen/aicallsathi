@@ -5,6 +5,7 @@ import { isProduction } from '../config.js';
 import { HttpError, messageFor } from '../http/errors.js';
 import { defineRoute, type HandlerContext } from '../http/route.js';
 import type { VoiceService } from '../voice/service.js';
+import { CALLING_PROVIDERS } from '../automation/guard.js';
 
 type Row = Record<string, any>;
 const fail = (status: number, code: string, details?: unknown) => new HttpError(status, code, messageFor(code), details);
@@ -97,7 +98,7 @@ export const callRoutes = [
              from public.provider_accounts a join public.phone_numbers n on n.provider_account_id = a.id and n.status = 'active' and n.voice_enabled
             where a.organization_id = $1 and a.status = 'connected' and a.provider = any ($2::text[])
             order by a.display_name, n.e164`,
-          [ctx.org.id, ['mock', 'twilio']],
+          [ctx.org.id, CALLING_PROVIDERS],
         );
         return {
           agents: agents.rows.map((a) => ({ id: a.id, name: a.name, version: a.version, language: a.language ?? 'en-IN' })),

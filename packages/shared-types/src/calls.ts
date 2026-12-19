@@ -23,6 +23,8 @@ export type CallDisposition =
 export const CALL_LANGUAGES_BY_PROVIDER: Record<string, string[]> = {
   mock: ['en-IN', 'hi-IN', 'mr-IN', 'ta-IN', 'te-IN', 'kn-IN', 'bn-IN', 'gu-IN', 'en-US', 'en-GB'],
   twilio: ['en-IN', 'en-US', 'en-GB'],
+  // Exotel carries the audio; speech is handled by Sarvam (Indian languages).
+  exotel: ['en-IN', 'hi-IN', 'mr-IN', 'ta-IN', 'te-IN', 'kn-IN', 'bn-IN', 'gu-IN'],
 };
 
 export interface CallSummaryDTO {

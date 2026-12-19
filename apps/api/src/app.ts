@@ -34,6 +34,7 @@ import { createMessagingWebhookRouter, createUnsubscribeRouter } from './messagi
 import { Scheduler } from './automation/scheduler.js';
 import { VoiceService } from './voice/service.js';
 import { createTwilioVoiceRouter } from './voice/webhooks.js';
+import { createExotelVoiceRouter } from './voice/exotel-webhooks.js';
 import { healthRoutes } from './modules/health.js';
 import { systemRoutes } from './modules/system.js';
 import { Metrics, metricsMiddleware } from './monitoring/metrics.js';
@@ -208,6 +209,8 @@ export function createApp(inputDeps: AppDeps): Express {
   app.post(`${API_BASE_PATH}/webhooks/stripe`, globalLimiter, rawBody, webhookHandler('stripe'));
   // Twilio voice webhooks (form-encoded, signature-verified with each customer's own auth token).
   app.use(`${API_BASE_PATH}/webhooks/voice/twilio`, globalLimiter, createTwilioVoiceRouter(deps, deps.voice));
+  // Exotel call status callbacks (unsigned by Exotel; each URL carries a per-call token).
+  app.use(`${API_BASE_PATH}/webhooks/voice/exotel`, globalLimiter, createExotelVoiceRouter(deps, deps.voice));
   app.use(`${API_BASE_PATH}/webhooks/demo-call`, globalLimiter, createDemoCallWebhookRouter(deps));
   // Messaging + lead form webhooks (Meta, Google, Twilio SMS), verified with each customer's own secrets.
   app.use(`${API_BASE_PATH}/webhooks`, globalLimiter, createMessagingWebhookRouter(deps));

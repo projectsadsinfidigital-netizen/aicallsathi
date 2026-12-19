@@ -22,7 +22,7 @@ import {
 } from '@voxlead/validation';
 import { z } from 'zod';
 import { APPOINTMENT_SELECT, bookAppointment, freeSlots, toAppointment, toCalendar } from '../automation/appointments.js';
-import { checkVoiceCommunication } from '../automation/guard.js';
+import { CALLING_PROVIDERS, checkVoiceCommunication } from '../automation/guard.js';
 import { HttpError, messageFor } from '../http/errors.js';
 import { defineRoute, type HandlerContext } from '../http/route.js';
 
@@ -202,7 +202,7 @@ async function validateCampaignRefs(tx: Queryable, orgId: string, v: { agentId?:
   if (v.providerAccountId) {
     const acc = (await tx.query<Row>(`select provider, status from public.provider_accounts where id = $1 and organization_id = $2`, [v.providerAccountId, orgId])).rows[0];
     if (!acc || acc.status !== 'connected') throw fail(409, 'INTEGRATION_NOT_CONNECTED');
-    if (!['mock', 'twilio'].includes(acc.provider)) throw fail(422, 'PROVIDER_CALLING_NOT_AVAILABLE');
+    if (!CALLING_PROVIDERS.includes(acc.provider)) throw fail(422, 'PROVIDER_CALLING_NOT_AVAILABLE');
   }
   if (v.fromNumberId && v.providerAccountId && !(await tx.query(`select 1 from public.phone_numbers where id = $1 and provider_account_id = $2 and status = 'active' and voice_enabled`, [v.fromNumberId, v.providerAccountId])).rows[0]) {
     throw fail(422, 'INVALID_FROM_NUMBER');

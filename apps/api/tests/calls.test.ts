@@ -9,6 +9,7 @@ import type { Express } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseKey } from '../src/integrations/crypto.js';
+import { exotelCallbackToken } from '../src/voice/exotel.js';
 import { twilioSignature } from '../src/voice/twilio.js';
 import { api, setupTestApp, tokenFor } from './helpers.js';
 
@@ -27,6 +28,9 @@ let agentId: string;
 let mockAccount: { id: string; numberId: string };
 let twilioAccount: { id: string; numberId: string };
 let twilioCreate: { status: number; body: unknown } = { status: 201, body: { sid: `CA${'c3'.repeat(16)}`, status: 'queued' } };
+let exotelAccount: { id: string; numberId: string };
+let exotelCreate: { status: number; body: unknown } = { status: 200, body: { Call: { Sid: 'exo-call-sid-1', Status: 'in-progress' } } };
+const exotelRequests: Array<{ url: string; body: string; auth: string }> = [];
 
 const C = () => `/organizations/${orgId}/calls`;
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -45,6 +49,13 @@ async function newLead(token: string, phone: string | null, extra: Record<string
 beforeAll(async () => {
   const providerFetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
+    if (url.hostname === 'api.in.exotel.com') {
+      if (init?.method === 'POST') {
+        exotelRequests.push({ url: url.pathname, body: String(init.body), auth: String((init.headers as Record<string, string>).Authorization) });
+        return json(exotelCreate.status, exotelCreate.body);
+      }
+      return json(200, { Calls: [] });
+    }
     if (url.pathname.endsWith('/Calls.json') && init?.method === 'POST') return json(twilioCreate.status, twilioCreate.body);
     if (url.pathname.endsWith('/IncomingPhoneNumbers.json')) return json(200, { incoming_phone_numbers: [{ sid: 'PN1', phone_number: '+14155550100', friendly_name: 'US', capabilities: { voice: true, sms: false } }] });
     if (url.pathname === `/2010-04-01/Accounts/${SID}.json`) return json(200, { sid: SID, status: 'active', type: 'Trial' });
@@ -71,6 +82,9 @@ beforeAll(async () => {
   const t = (await api(app, ownerT).post(`/organizations/${orgId}/integrations`, { provider: 'twilio', environment: 'sandbox', config: { accountSid: SID }, credentials: { authToken: TOKEN } })).body.data.account;
   const tDetail = (await api(app, ownerT).get(`/organizations/${orgId}/integrations/${t.id}`)).body.data;
   twilioAccount = { id: t.id, numberId: tDetail.phoneNumbers[0].id };
+  const e = (await api(app, ownerT).post(`/organizations/${orgId}/integrations`, { provider: 'exotel', environment: 'sandbox', config: { accountSid: 'acme1', region: 'api.in.exotel.com', appId: '424242' }, credentials: { apiKey: 'exo-key', apiToken: 'exo-token' } })).body.data.account;
+  const eNum = await api(app, ownerT).post(`/organizations/${orgId}/integrations/${e.id}/numbers`, { e164: '+918045678900', friendlyName: 'ExoPhone' });
+  exotelAccount = { id: e.id, numberId: eNum.body.data.phoneNumbers[0].id };
 });
 afterAll(() => db.close());
 
@@ -250,5 +264,68 @@ describe('Twilio calls (signed webhooks)', () => {
   it('is invisible to other tenants', async () => {
     const t = await tokenFor(await createTestUser(db));
     expect((await api(app, t).get(`${C()}/${callId}`)).status).toBe(404);
+  });
+});
+
+describe('Exotel calls (customer-owned account, tokened callbacks)', () => {
+  let callId: string;
+  const statusPath = (id: string, token: string) => `/api/v1/webhooks/voice/exotel/calls/${id}/status/${token}`;
+
+  it('connects the lead to the customer\'s Exotel call flow from their ExoPhone', async () => {
+    const leadId = await newLead(ownerT, '+919876543210');
+    const res = await api(app, ownerT).post(C(), startBody(leadId, exotelAccount));
+    expect(res.status).toBe(201);
+    callId = res.body.data.id;
+    expect(res.body.data).toMatchObject({ provider: 'exotel', environment: 'sandbox', providerCallId: 'exo-call-sid-1' });
+    const sent = exotelRequests.at(-1)!;
+    expect(sent.url).toBe('/v1/Accounts/acme1/Calls/connect.json');
+    expect(sent.auth).toBe(`Basic ${Buffer.from('exo-key:exo-token').toString('base64')}`);
+    const form = new URLSearchParams(sent.body);
+    expect(form.get('From')).toBe('+919876543210');
+    expect(form.get('CallerId')).toBe('+918045678900');
+    expect(form.get('Url')).toBe('http://my.exotel.com/acme1/exoml/start_voice/424242');
+    expect(form.get('StatusCallback')).toBe(`${PUBLIC}${statusPath(callId, exotelCallbackToken('exo-token', callId))}`);
+    expect(form.get('CustomField')).toBe(callId);
+  });
+
+  it('refuses callbacks without the per-call token or with another call\'s sid', async () => {
+    expect((await request(app).post(statusPath(callId, 'nope')).send({ CallSid: 'exo-call-sid-1', EventType: 'terminal', Status: 'completed' })).status).toBe(403);
+    expect((await request(app).post(statusPath(callId, exotelCallbackToken('other-token', callId))).send({ Status: 'completed' })).status).toBe(403);
+    expect((await request(app).post(statusPath(callId, exotelCallbackToken('exo-token', callId))).send({ CallSid: 'someone-else', EventType: 'terminal', Status: 'completed' })).status).toBe(403);
+    expect((await api(app, ownerT).get(`${C()}/${callId}`)).body.data.status).not.toBe('completed');
+  });
+
+  it('applies answered and terminal events (JSON), once', async () => {
+    const path = statusPath(callId, exotelCallbackToken('exo-token', callId));
+    expect((await request(app).post(path).send({ CallSid: 'exo-call-sid-1', EventType: 'answered', Status: 'in-progress' })).status).toBe(204);
+    expect((await api(app, ownerT).get(`${C()}/${callId}`)).body.data.status).toBe('in_progress');
+    const done = { CallSid: 'exo-call-sid-1', EventType: 'terminal', Status: 'completed', ConversationDuration: 37, RecordingUrl: 'https://recordings.exotel.com/acme1/rec.mp3' };
+    expect((await request(app).post(path).send(done)).status).toBe(204);
+    expect((await request(app).post(path).send(done)).status).toBe(204);
+    const detail = (await api(app, ownerT).get(`${C()}/${callId}`)).body.data;
+    expect(detail).toMatchObject({ status: 'completed', durationSeconds: 37 });
+  });
+
+  it('maps a busy terminal callback (form body) and records provider refusals as failed', async () => {
+    exotelCreate = { status: 200, body: { Call: { Sid: 'exo-call-sid-busy', Status: 'queued' } } };
+    const busy = (await api(app, ownerT).post(C(), startBody(await newLead(ownerT, '+919876543211'), exotelAccount))).body.data.id;
+    const res = await request(app).post(statusPath(busy, exotelCallbackToken('exo-token', busy))).type('form').send({ CallSid: 'exo-call-sid-busy', EventType: 'terminal', Status: 'busy' });
+    expect(res.status).toBe(204);
+    expect((await api(app, ownerT).get(`${C()}/${busy}`)).body.data.status).toBe('busy');
+
+    exotelCreate = { status: 403, body: { RestException: { Status: 403, Message: 'Insufficient balance' } } };
+    const refused = await api(app, ownerT).post(C(), startBody(await newLead(ownerT, '+919876543212'), exotelAccount));
+    expect(refused.body.data).toMatchObject({ status: 'failed', failureReason: 'Insufficient balance' });
+    exotelCreate = { status: 200, body: { Call: { Sid: 'exo-call-sid-2', Status: 'queued' } } };
+  });
+
+  it('needs the call flow (App) ID and validates it', async () => {
+    const bad = await api(app, ownerT).post(`/organizations/${orgId}/integrations`, { provider: 'exotel', environment: 'sandbox', config: { accountSid: 'acme1', region: 'api.in.exotel.com', appId: 'abc' }, credentials: { apiKey: 'k', apiToken: 't' } });
+    expect(bad.body.error.code).toBe('INVALID_FIELD');
+    // An Exotel account connected without a flow ID cannot place AI calls.
+    await db.query(`update public.provider_accounts set config = config - 'appId' where id = $1`, [exotelAccount.id]);
+    const res = await api(app, ownerT).post(C(), startBody(await newLead(ownerT, '+919876543213'), exotelAccount));
+    expect(res.body.error.code).toBe('EXOTEL_FLOW_REQUIRED');
+    await db.query(`update public.provider_accounts set config = config || '{"appId":"424242"}'::jsonb where id = $1`, [exotelAccount.id]);
   });
 });

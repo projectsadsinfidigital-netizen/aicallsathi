@@ -136,6 +136,13 @@ export const PROVIDERS: ProviderAdapter[] = [
       },
       { key: 'apiKey', label: 'API key', secret: true, required: true },
       { key: 'apiToken', label: 'API token', secret: true, required: true },
+      {
+        key: 'appId',
+        label: 'Call flow (App) ID',
+        secret: false,
+        required: false,
+        help: 'Needed for AI calls: the number at the end of your flow URL in Exotel → App Bazaar (…/start_voice/12345).',
+      },
     ],
     capabilities: ['outbound_calls', 'inbound_calls', 'phone_numbers', 'call_recording'],
     credentialsHelp: 'Exotel dashboard → Settings → API Settings (my.exotel.com/apisettings).',
