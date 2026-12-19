@@ -219,3 +219,53 @@ describe('live mode (fake Twilio)', () => {
     vi.useRealTimers();
   });
 });
+
+describe('live mode with MSG91 SMS codes (no Twilio Verify)', () => {
+  const SID = `AC${'e'.repeat(32)}`;
+  const KEY = 'msg91LiveKey0000001234';
+  const TEMPLATE = '6512ab34cd56ef7890123456';
+  const calls: RecordedCall[] = [];
+  let app: Express;
+  let db: Database;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T05:30:00Z')); // 11:00 IST
+    const fake = fakeFetch(
+      {
+        'POST /api/v5/otp': { type: 'success', request_id: 'm1' },
+        // MSG91 checks the code it generated; the fake accepts 424242.
+        'GET /api/v5/otp/verify': () =>
+          new URLSearchParams(calls.at(-1)!.url.split('?')[1]).get('otp') === '424242' ? { type: 'success', message: 'OTP verified success' } : { type: 'error', message: 'OTP not match' },
+        [`POST /2010-04-01/Accounts/${SID}/Calls.json`]: { sid: 'CA_msg91_1', status: 'queued' },
+      },
+      calls,
+    );
+    ({ app, db } = await setupTestApp(
+      {
+        voice: { publicApiUrl: 'https://api.demo.test', maxActiveCallsPerOrg: 5 },
+        demoCall: { mode: 'live', twilio: { accountSid: SID, authToken: 'demo-auth-token', fromNumber: '+918000000000' } },
+        otpSms: { provider: 'msg91', authKey: KEY, templateId: TEMPLATE },
+      },
+      { providerFetch: fake.fetch },
+    ));
+  });
+  afterAll(async () => {
+    vi.useRealTimers();
+    await db.close();
+  });
+
+  it('sends the code with MSG91 and calls only after MSG91 approves it', async () => {
+    const s = await start(app, { phone: '98111 44455', language: 'hi-IN' });
+    expect(s.status).toBe(201);
+    const send = calls.find((c) => c.method === 'POST' && c.url.startsWith('/api/v5/otp'))!;
+    expect(Object.fromEntries(new URLSearchParams(send.url.split('?')[1]))).toEqual({ template_id: TEMPLATE, mobile: '919811144455', otp_length: '6', otp_expiry: '10' });
+    expect(calls.some((c) => c.url.includes('verify.twilio.com') || c.url.includes('/Verifications'))).toBe(false);
+
+    const { requestId, token } = s.body.data;
+    expect((await verify(app, requestId, token, '111111')).body.error.code).toBe('DEMO_OTP_INVALID');
+    expect(calls.at(-1)!.url).toBe('/api/v5/otp/verify?otp=111111&mobile=919811144455');
+    expect(calls.some((c) => c.url.endsWith('/Calls.json'))).toBe(false);
+    expect((await verify(app, requestId, token, '424242')).body.data).toMatchObject({ status: 'calling', mode: 'live' });
+    expect(calls.filter((c) => c.url.endsWith('/Calls.json'))).toHaveLength(1);
+  });
+});

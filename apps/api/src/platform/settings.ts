@@ -11,14 +11,14 @@ import { isProduction, type ApiConfig, type DemoCallConfig } from '../config.js'
 import { decryptCredentials, encryptCredentials, maskSecret, type EncryptedBlob } from '../integrations/crypto.js';
 
 type Row = { key: string; value: Record<string, any>; secret: EncryptedBlob | null; updated_at: string };
-type Baseline = { integrationMode: ApiConfig['integrationMode']; publicApiUrl?: string; demoCall: DemoCallConfig; sarvam?: ApiConfig['sarvam'] };
+type Baseline = { integrationMode: ApiConfig['integrationMode']; publicApiUrl?: string; demoCall: DemoCallConfig; sarvam?: ApiConfig['sarvam']; otpSms?: ApiConfig['otpSms'] };
 
 /** The .env values, captured once per config object before any override. */
 const baselines = new WeakMap<ApiConfig, Baseline>();
 function baseline(config: ApiConfig): Baseline {
   let b = baselines.get(config);
   if (!b) {
-    b = { integrationMode: config.integrationMode, publicApiUrl: config.voice.publicApiUrl, demoCall: { ...config.demoCall, twilio: config.demoCall.twilio && { ...config.demoCall.twilio } }, sarvam: config.sarvam && { ...config.sarvam } };
+    b = { integrationMode: config.integrationMode, publicApiUrl: config.voice.publicApiUrl, demoCall: { ...config.demoCall, twilio: config.demoCall.twilio && { ...config.demoCall.twilio } }, sarvam: config.sarvam && { ...config.sarvam }, otpSms: config.otpSms && { ...config.otpSms } };
     baselines.set(config, b);
   }
   return b;
@@ -68,11 +68,45 @@ export function currentVoiceKey(config: ApiConfig, rows: Row[]): string | undefi
   return voiceFromRow(config, rows.find((r) => r.key === 'demo_voice'))?.apiKey ?? baseline(config).sarvam?.apiKey;
 }
 
+const AAD_OTP = 'otp-sms';
+
+/** The admin row for OTP SMS (MSG91), with the auth key decrypted when possible. */
+function otpFromRow(config: ApiConfig, row: Row | undefined) {
+  if (!row) return null;
+  let authKey: string | undefined;
+  if (row.secret && config.credentialsKeyring) {
+    try {
+      authKey = decryptCredentials(row.secret, config.credentialsKeyring, AAD_ORG, AAD_OTP).authKey;
+    } catch {
+      authKey = undefined;
+    }
+  }
+  return { enabled: !!row.value.enabled, templateId: row.value.templateId as string | undefined, authKey, hasSecret: !!row.secret };
+}
+
+export function encryptOtpKey(config: ApiConfig, authKey: string): EncryptedBlob {
+  if (!config.credentialsKeyring) throw new Error('no keyring');
+  return encryptCredentials({ authKey }, config.credentialsKeyring, AAD_ORG, AAD_OTP);
+}
+
+/** MSG91 credentials saved in the admin panel (used by the test and on/off checks). */
+export function currentOtpCreds(config: ApiConfig, rows: Row[]) {
+  const o = otpFromRow(config, rows.find((r) => r.key === 'otp_sms'));
+  return { authKey: o?.authKey, templateId: o?.templateId };
+}
+
 /** Applies stored settings on top of the .env baseline (in place). Returns warnings. */
 export function applySettings(config: ApiConfig, rows: Row[]): string[] {
   const b = baseline(config);
   const by = new Map(rows.map((r) => [r.key, r]));
   const warnings: string[] = [];
+  // OTP sender first: with MSG91 on, the demo line does not need a Twilio Verify service.
+  const o = otpFromRow(config, by.get('otp_sms'));
+  if (!o) config.otpSms = b.otpSms;
+  else {
+    if (o.enabled && !(o.authKey && o.templateId)) warnings.push('MSG91 OTP is on but the auth key or template ID is missing or unreadable; using Twilio Verify.');
+    config.otpSms = o.enabled && o.authKey && o.templateId ? { provider: 'msg91', authKey: o.authKey, templateId: o.templateId } : undefined;
+  }
   let mode = (by.get('integration_mode')?.value.mode as ApiConfig['integrationMode']) ?? b.integrationMode;
   if (mode === 'mock' && isProduction(config)) {
     warnings.push('Integration mode "mock" is stored but not allowed in production; using the .env value.');
@@ -83,10 +117,10 @@ export function applySettings(config: ApiConfig, rows: Row[]): string[] {
   const d = demoFromRow(config, by.get('demo_call'));
   if (!d) config.demoCall = b.demoCall;
   else {
-    const complete = !!(d.accountSid && d.authToken && d.fromNumber && d.verifyServiceSid);
-    const twilio = complete ? { accountSid: d.accountSid!, authToken: d.authToken!, fromNumber: d.fromNumber!, verifyServiceSid: d.verifyServiceSid! } : undefined;
+    const complete = !!(d.accountSid && d.authToken && d.fromNumber && (d.verifyServiceSid || config.otpSms));
+    const twilio = complete ? { accountSid: d.accountSid!, authToken: d.authToken!, fromNumber: d.fromNumber!, verifyServiceSid: d.verifyServiceSid } : undefined;
     if (d.mode === 'live' && (!twilio || !config.voice.publicApiUrl)) {
-      warnings.push('Demo call is set to live but is incomplete (Twilio details or public API URL missing); using preview mode.');
+      warnings.push('Demo call is set to live but is incomplete (Twilio details, an SMS code sender or the public API URL missing); using preview mode.');
       config.demoCall = { mode: 'simulated', twilio };
     } else config.demoCall = { mode: d.mode, twilio };
   }
@@ -141,7 +175,7 @@ export function settingsView(config: ApiConfig, rows: Row[]): PlatformSettingsDT
           authTokenHint: tokenHint,
           fromNumber: d.fromNumber ?? null,
           verifyServiceSid: d.verifyServiceSid ?? null,
-          complete: !!(d.accountSid && d.authToken && d.fromNumber && d.verifyServiceSid),
+          complete: !!(d.accountSid && d.authToken && d.fromNumber && (d.verifyServiceSid || config.otpSms)),
         }
       : {
           mode: config.demoCall.mode,
@@ -165,6 +199,16 @@ export function settingsView(config: ApiConfig, rows: Row[]): PlatformSettingsDT
         source: v ? ('admin' as const) : ('env' as const),
         apiKeyHint: hint,
         speaker: v?.speaker ?? b.sarvam?.speaker ?? SARVAM_DEFAULT_SPEAKER,
+      };
+    })(),
+    otpSms: (() => {
+      const o = otpFromRow(config, by.get('otp_sms'));
+      return {
+        provider: config.otpSms ? ('msg91' as const) : ('twilio' as const),
+        source: o ? ('admin' as const) : ('env' as const),
+        enabled: !!o?.enabled,
+        authKeyHint: o?.authKey ? maskSecret(o.authKey) : o?.hasSecret ? '•••• (cannot decrypt)' : null,
+        templateId: o?.templateId ?? null,
       };
     })(),
     updatedAt: latest ? new Date(latest).toISOString() : null,

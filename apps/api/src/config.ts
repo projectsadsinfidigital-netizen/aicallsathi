@@ -103,7 +103,8 @@ const envSchema = z.object({
 
 export interface DemoCallConfig {
   mode: 'simulated' | 'live';
-  twilio?: { accountSid: string; authToken: string; fromNumber: string; verifyServiceSid: string };
+  /** verifyServiceSid is not needed when MSG91 sends the codes (ApiConfig.otpSms). */
+  twilio?: { accountSid: string; authToken: string; fromNumber: string; verifyServiceSid?: string };
   /** Staff test numbers (set in the admin panel): may skip calling hours / daily limits. */
   testers?: { numbers: string[]; ignoreHours: boolean; skipDailyLimits: boolean };
 }
@@ -180,6 +181,8 @@ export interface ApiConfig {
   demoCall: DemoCallConfig;
   /** VoxLead's own Sarvam key (demo-call voice only). */
   sarvam?: { apiKey: string; speaker?: string };
+  /** AI Call Sathi's own MSG91 account for OTP SMS (admin panel only). Unset = Twilio Verify. */
+  otpSms?: { provider: 'msg91'; authKey: string; templateId: string };
   retention?: { apiRequestLogDays: number; processedAutomationEventDays: number; websiteEventDays: number };
   appVersion?: string;
 }

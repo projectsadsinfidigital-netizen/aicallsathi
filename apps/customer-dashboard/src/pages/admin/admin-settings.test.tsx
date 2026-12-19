@@ -15,6 +15,7 @@ const settings: PlatformSettingsDTO = {
   demoCall: { mode: 'simulated', source: 'admin', accountSid: SID, authTokenHint: '••••9z8y', fromNumber: '+14155550100', verifyServiceSid: null, complete: false },
   demoTesters: { numbers: [], ignoreHours: false, skipDailyLimits: false },
   demoVoice: { enabled: false, source: 'env', apiKeyHint: null, speaker: 'priya' },
+  otpSms: { provider: 'twilio', source: 'env', enabled: false, authKeyHint: null, templateId: null },
   updatedAt: null,
 };
 const sent: Array<{ method: string; path: string; body: unknown }> = [];
@@ -29,6 +30,7 @@ beforeEach(() => {
     if (init?.method && init.method !== 'GET') {
       sent.push({ method: init.method, path, body: JSON.parse(String(init.body ?? '{}')) });
       if (path === '/admin/settings/demo-voice/test') return json({ ok: false, error: 'Invalid API key' });
+      if (path === '/admin/settings/otp/test') return json({ ok: true });
       if (path === '/admin/settings/demo-call/test') return json({ account: { ok: true, name: 'AI Call Sathi', type: 'Trial', status: 'active' }, verify: { ok: false, error: 'Verify Service SID not set' }, fromNumber: { ok: true } });
       return json(settings);
     }
@@ -84,5 +86,19 @@ describe('AdminSettingsPage', { timeout: 30_000 }, () => {
     expect(sent.at(-1)).toEqual({ method: 'POST', path: '/admin/settings/demo-voice/test', body: { speaker: 'neha', language: 'hi-IN', apiKey: 'sk_typed_key_9999' } });
     await userEvent.click(on);
     await vi.waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '/admin/settings/demo-voice', body: { enabled: true, speaker: 'neha', apiKey: 'sk_typed_key_9999' } }));
+  });
+
+  it('MSG91 OTP: needs key + template to turn on, never shows the key, sends only what was typed', async () => {
+    render();
+    const on = await screen.findByRole('button', { name: 'Save & use MSG91' });
+    expect(on).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send test SMS' })).toBeDisabled();
+    expect(screen.getByLabelText('MSG91 auth key')).toHaveAttribute('type', 'password');
+    await userEvent.type(screen.getByLabelText('MSG91 auth key'), 'msg91TypedKey0001234');
+    await userEvent.type(screen.getByLabelText('OTP template ID'), '6512ab34cd56ef7890123456');
+    await userEvent.click(on);
+    await vi.waitFor(() =>
+      expect(sent.at(-1)).toEqual({ method: 'PUT', path: '/admin/settings/otp', body: { enabled: true, authKey: 'msg91TypedKey0001234', templateId: '6512ab34cd56ef7890123456' } }),
+    );
   });
 });

@@ -6,9 +6,10 @@ import {
   type DemoCallTestResultDTO,
   type DemoLanguage,
   type DemoVoiceTestResultDTO,
+  type OtpTestResultDTO,
   type PlatformSettingsDTO,
 } from '@voxlead/shared-types';
-import { AlertTriangle, AudioLines, CheckCircle2, Globe, KeyRound, PhoneCall, Play, ShieldAlert, Smartphone, XCircle } from 'lucide-react';
+import { AlertTriangle, AudioLines, CheckCircle2, Globe, KeyRound, MessageSquareText, PhoneCall, Play, ShieldAlert, Smartphone, XCircle } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/app/AppShell';
@@ -189,7 +190,11 @@ function DemoCallCard({ s }: { s: PlatformSettingsDTO }) {
           <FormField id="dc-from" label="Caller number" description="Your Twilio number (e.g. +1415…), or for testing your verified mobile with +91.">
             <Input placeholder="+14155550100" value={f.fromNumber} onChange={(e) => setF({ ...f, fromNumber: e.target.value.trim() })} autoComplete="off" />
           </FormField>
-          <FormField id="dc-va" label="Verify Service SID" description="Twilio → Verify → Services (sends the SMS code).">
+          <FormField
+            id="dc-va"
+            label={s.otpSms.provider === 'msg91' ? 'Verify Service SID (optional)' : 'Verify Service SID'}
+            description={s.otpSms.provider === 'msg91' ? 'Not needed: MSG91 sends the SMS codes (see “SMS codes” below).' : 'Twilio → Verify → Services (sends the SMS code). Or turn on MSG91 below.'}
+          >
             <Input placeholder="VA…" value={f.verifyServiceSid} onChange={(e) => setF({ ...f, verifyServiceSid: e.target.value.trim() })} autoComplete="off" />
           </FormField>
         </div>
@@ -212,6 +217,61 @@ function DemoCallCard({ s }: { s: PlatformSettingsDTO }) {
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <KeyRound className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           Save first, then “Test connection” (it checks the account, Verify service and number — no call, no SMS). Live calls also need the Public API URL above, and only go out 9 am – 9 pm IST.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ SMS codes (MSG91)
+function OtpSmsCard({ s }: { s: PlatformSettingsDTO }) {
+  const o = s.otpSms;
+  const save = useSave<object>('/admin/settings/otp');
+  const [f, setF] = React.useState({ authKey: '', templateId: o.templateId ?? '', phone: '' });
+  React.useEffect(() => setF((x) => ({ ...x, authKey: '', templateId: o.templateId ?? '' })), [o.templateId, o.authKeyHint, o.enabled]);
+  const test = useMutation({ mutationFn: () => api.post<OtpTestResultDTO>('/admin/settings/otp/test', { phone: f.phone }) });
+  const hasKey = !!f.authKey || !!o.authKeyHint;
+  const body = (enabled: boolean) => ({ enabled, authKey: f.authKey || undefined, templateId: f.templateId || undefined });
+  const missing = save.error instanceof ApiError ? (save.error.details as { missing?: string[] } | undefined)?.missing : undefined;
+  return (
+    <Card>
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
+        <div>
+          <CardTitle className="flex items-center gap-2"><MessageSquareText className="size-5 text-violet-500" aria-hidden /> SMS codes (OTP) — MSG91</CardTitle>
+          <CardDescription>Sends the one-time codes for the demo call from AI Call Sathi’s <strong>own</strong> MSG91 account (cheaper and DLT-ready for Indian numbers). When off, Twilio Verify is used.</CardDescription>
+        </div>
+        <Badge variant={o.provider === 'msg91' ? 'success' : 'secondary'}>{o.provider === 'msg91' ? 'MSG91 on' : 'Twilio Verify'}</Badge>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {!s.encryptionReady && <Alert variant="warning" title="CREDENTIALS_ENCRYPTION_KEY is not set on the server, so the auth key cannot be stored." />}
+        {save.error && <Alert variant="destructive" title={errorMessage(save.error)}>{missing?.length ? `Missing: ${missing.join(', ')}` : null}</Alert>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField id="otp-key" label="MSG91 auth key" description={o.authKeyHint ? `Saved (${o.authKeyHint}). Leave empty to keep it.` : 'MSG91 → API → Auth key. Stored encrypted. Never shown again.'}>
+            <Input type="password" placeholder={o.authKeyHint ?? 'Paste the auth key'} value={f.authKey} onChange={(e) => setF({ ...f, authKey: e.target.value.trim() })} autoComplete="new-password" />
+          </FormField>
+          <FormField id="otp-template" label="OTP template ID" description="MSG91 → OTP → Templates. The DLT-approved text must contain ##OTP##.">
+            <Input placeholder="e.g. 6512ab34cd56ef7890123456" value={f.templateId} onChange={(e) => setF({ ...f, templateId: e.target.value.trim() })} autoComplete="off" />
+          </FormField>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <FormField id="otp-phone" label="Send a test code to">
+            <Input className="w-48" placeholder="98765 43210" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+          </FormField>
+          <Button variant="outline" loading={test.isPending} disabled={!o.authKeyHint || !o.templateId || !f.phone.trim()} onClick={() => test.mutate()}>Send test SMS</Button>
+        </div>
+        {test.data && (test.data.ok ? <Alert variant="success" title="Code sent. Check the phone." /> : <Alert variant="destructive" title={`MSG91: ${test.data.error ?? 'failed'}`} />)}
+        {test.error && <Alert variant="destructive" title={errorMessage(test.error)} />}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" loading={save.isPending && (save.variables as { enabled: boolean } | undefined)?.enabled === false} onClick={() => save.mutate(body(false))}>
+            Save & use Twilio Verify
+          </Button>
+          <Button disabled={!hasKey || !f.templateId} loading={save.isPending && (save.variables as { enabled: boolean } | undefined)?.enabled === true} onClick={() => save.mutate(body(true))}>
+            Save & use MSG91
+          </Button>
+        </div>
+        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <KeyRound className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          Save first, then send a test code to your own phone. Used only for AI Call Sathi’s own codes, never for customers’ messages.
         </p>
       </CardContent>
     </Card>
@@ -346,6 +406,7 @@ export function AdminSettingsPage() {
       <IntegrationModeCard s={s} />
       <PublicUrlCard s={s} />
       <DemoCallCard s={s} />
+      <OtpSmsCard s={s} />
       <DemoVoiceCard s={s} />
       <DemoTestersCard s={s} />
     </div>

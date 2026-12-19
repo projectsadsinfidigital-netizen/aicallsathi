@@ -12,7 +12,7 @@ import { isProduction, type ApiConfig } from '../config.js';
 import { HttpError, messageFor } from '../http/errors.js';
 import { defineRoute, type HandlerContext } from '../http/route.js';
 import { createTwilioCall } from '../voice/twilio.js';
-import { checkOtp, DEMO_CONSENT_TEXT, DEMO_LIMITS, hashIp, maskPhone, newOtp, newToken, sendOtp, sha256, withinCallingHours } from '../demo-call/service.js';
+import { checkDemoOtp, DEMO_CONSENT_TEXT, DEMO_LIMITS, hashIp, maskPhone, newOtp, newToken, sendDemoOtp, sha256, withinCallingHours } from '../demo-call/service.js';
 
 type Row = Record<string, any>;
 type Ctx = HandlerContext<any, any>;
@@ -122,7 +122,7 @@ export const demoCallRoutes = [
         ).rows[0]!;
       });
       if (cfg.mode === 'live') {
-        const sent = await sendOtp(ctx.deps.providerFetch ?? fetch, cfg.twilio!, b.phone, b.language as DemoLanguage);
+        const sent = await sendDemoOtp(ctx.deps.providerFetch ?? fetch, ctx.deps.config, b.phone, b.language as DemoLanguage);
         if (!sent.ok) {
           await svc(ctx, (tx) => tx.query(`update public.demo_call_requests set status = 'failed', error = $2 where id = $1`, [row.id, sent.message]));
           ctx.deps.logger.warn({ demoCallId: row.id, err: sent.message }, 'demo call OTP not sent');
@@ -158,7 +158,7 @@ export const demoCallRoutes = [
         return r;
       });
       if (r.status === 'otp_sent') {
-        const ok = cfg.mode === 'simulated' ? !!r.otp_hash && sameHash(r.otp_hash, sha256(ctx.body.code)) : (await checkOtp(fetchImpl, cfg.twilio!, r.phone_e164, ctx.body.code)) === 'approved';
+        const ok = cfg.mode === 'simulated' ? !!r.otp_hash && sameHash(r.otp_hash, sha256(ctx.body.code)) : (await checkDemoOtp(fetchImpl, ctx.deps.config, r.phone_e164, ctx.body.code)) === 'approved';
         if (!ok) throw fail(422, 'DEMO_OTP_INVALID', { attemptsLeft: Math.max(0, DEMO_LIMITS.otpAttempts - r.otp_attempts - 1) });
         // 2) Verified: simulate in the browser, or place the real call.
         let next: { status: string; sid: string | null; error: string | null };
@@ -205,7 +205,7 @@ export const demoCallRoutes = [
         ).rows[0]!;
       });
       if (cfg.mode === 'live') {
-        const sent = await sendOtp(ctx.deps.providerFetch ?? fetch, cfg.twilio!, r.phone_e164, r.language);
+        const sent = await sendDemoOtp(ctx.deps.providerFetch ?? fetch, ctx.deps.config, r.phone_e164, r.language);
         if (!sent.ok) throw fail(502, 'DEMO_PROVIDER_ERROR');
       }
       return { data: { requestId: r.id, token: ctx.body.token, phoneMasked: maskPhone(r.phone_e164), expiresAt: iso(r.otp_expires_at)!, ...(otp ? { devCode: otp } : {}) } satisfies DemoCallStartedDTO };

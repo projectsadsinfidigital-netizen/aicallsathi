@@ -10,7 +10,7 @@ import type { Express } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseKey } from '../src/integrations/crypto.js';
-import { api, fakeFetch, setupTestApp, tokenFor } from './helpers.js';
+import { api, fakeFetch, setupTestApp, tokenFor, type RecordedCall } from './helpers.js';
 
 const SID = `AC${'1'.repeat(32)}`;
 const VA = `VA${'2'.repeat(32)}`;
@@ -18,6 +18,10 @@ const TOKEN = 'fake-twilio-auth-token-9z8y';
 const SARVAM_KEY = 'sk_test_sarvam_key_1234';
 const sarvamCalls: string[] = [];
 const sarvamKeys: string[] = [];
+const MSG91_KEY = 'msg91AuthKeyTest123459876';
+const MSG91_TEMPLATE = '6512ab34cd56ef7890123456';
+const msg91Calls: RecordedCall[] = [];
+const msg91Keys: string[] = [];
 
 let app: Express;
 let db: Database;
@@ -34,12 +38,15 @@ beforeAll(async () => {
       sarvamCalls.push(body) && sarvamKeys.at(-1) === SARVAM_KEY
         ? { request_id: 'r', audios: [Buffer.from('RIFF-sample').toString('base64')] }
         : new Response('{"error":{"message":"Invalid API key"}}', { status: 403 }),
-  });
+    'POST /api/v5/otp': { type: 'success', request_id: 'm1' },
+  }, msg91Calls);
   // The fake only sees the body, so record the key header from the real fetch call.
   const inner = fake.fetch;
   fake.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const k = (init?.headers as Record<string, string> | undefined)?.['api-subscription-key'];
     if (k) sarvamKeys.push(k);
+    const m = (init?.headers as Record<string, string> | undefined)?.authkey;
+    if (m) msg91Keys.push(m);
     return inner(input, init);
   }) as typeof fetch;
   ({ app, db } = await setupTestApp({ credentialsKeyring: { current: parseKey(randomBytes(32).toString('base64')) } }, { providerFetch: fake.fetch }));
@@ -137,6 +144,37 @@ describe('platform settings', () => {
     expect((await A().put('/admin/settings/demo-voice', { enabled: true, speaker: 'kavya' })).body.data.demoVoice).toMatchObject({ enabled: true, speaker: 'kavya', apiKeyHint: '••••1234' });
     expect((await A().put('/admin/settings/demo-voice', { enabled: false, speaker: 'kavya' })).body.data.demoVoice).toMatchObject({ enabled: false, apiKeyHint: '••••1234' });
     expect((await A().delete('/admin/settings/demo-voice')).body.data.demoVoice).toEqual({ enabled: false, source: 'env', apiKeyHint: null, speaker: 'priya' });
+  });
+
+  it('manages MSG91 OTP SMS: write-only key, test code, and the demo line no longer needs Twilio Verify', async () => {
+    expect((await A().get('/admin/settings')).body.data.otpSms).toEqual({ provider: 'twilio', source: 'env', enabled: false, authKeyHint: null, templateId: null });
+    expect((await A(userT).put('/admin/settings/otp', { enabled: true, authKey: MSG91_KEY, templateId: MSG91_TEMPLATE })).status).toBe(403);
+    expect((await A().put('/admin/settings/otp', { enabled: true, templateId: MSG91_TEMPLATE })).body.error).toMatchObject({ code: 'DEMO_SETTINGS_INCOMPLETE', details: { missing: ['authKey'] } });
+    expect((await A().put('/admin/settings/otp', { enabled: true, authKey: 'bad key!', templateId: MSG91_TEMPLATE })).status).toBe(422);
+
+    const on = await A().put('/admin/settings/otp', { enabled: true, authKey: MSG91_KEY, templateId: MSG91_TEMPLATE });
+    expect(on.body.data.otpSms).toEqual({ provider: 'msg91', source: 'admin', enabled: true, authKeyHint: '••••9876', templateId: MSG91_TEMPLATE });
+    expect(JSON.stringify(on.body)).not.toContain(MSG91_KEY);
+    const { rows } = await db.query<{ secret: unknown; value: unknown }>(`select secret, value from public.platform_settings where key = 'otp_sms'`);
+    expect(JSON.stringify(rows[0])).not.toContain(MSG91_KEY);
+
+    // Test code goes to the typed staff number with the saved key and template.
+    const t = await A().post('/admin/settings/otp/test', { phone: '98765 43210' });
+    expect(t.body.data).toEqual({ ok: true });
+    const sent = msg91Calls.at(-1)!;
+    expect(sent.method).toBe('POST');
+    expect(Object.fromEntries(new URLSearchParams(sent.url.split('?')[1]))).toMatchObject({ template_id: MSG91_TEMPLATE, mobile: '919876543210', otp_length: '6' });
+    expect(msg91Keys.at(-1)).toBe(MSG91_KEY);
+
+    // With MSG91 on, the live demo line is complete without a Verify Service SID.
+    await A().put('/admin/settings/public-url', { url: 'https://tunnel.example.test' });
+    const live = await A().put('/admin/settings/demo-call', { mode: 'live', accountSid: SID, authToken: TOKEN, fromNumber: '+14155550100' });
+    expect(live.body.data.demoCall).toMatchObject({ mode: 'live', complete: true, verifyServiceSid: null });
+    // ...so MSG91 cannot be turned off while live calls depend on it.
+    expect((await A().put('/admin/settings/otp', { enabled: false })).body.error).toMatchObject({ code: 'DEMO_SETTINGS_INCOMPLETE', details: { missing: ['verifyServiceSid'] } });
+    await A().delete('/admin/settings/demo-call');
+    // Saving without a key keeps the stored one.
+    expect((await A().put('/admin/settings/otp', { enabled: false })).body.data.otpSms).toMatchObject({ provider: 'twilio', enabled: false, authKeyHint: '••••9876', templateId: MSG91_TEMPLATE });
   });
 });
 

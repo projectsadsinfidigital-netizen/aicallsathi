@@ -177,7 +177,22 @@ export interface PlatformSettingsDTO {
     apiKeyHint: string | null;
     speaker: string;
   };
+  /** Who sends one-time SMS codes: MSG91 (AI Call Sathi's own account) when on, else Twilio Verify. */
+  otpSms: {
+    /** The sender in use right now. */
+    provider: 'msg91' | 'twilio';
+    source: SettingSource;
+    enabled: boolean;
+    /** Last 4 characters only; the key itself is never returned. */
+    authKeyHint: string | null;
+    templateId: string | null;
+  };
   updatedAt: string | null;
+}
+
+export interface OtpTestResultDTO {
+  ok: boolean;
+  error?: string;
 }
 
 /** Sarvam Bulbul v3 voices: female first (the default is priya). */

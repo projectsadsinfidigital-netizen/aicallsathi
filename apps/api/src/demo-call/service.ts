@@ -1,13 +1,14 @@
 /**
  * Landing-page demo calls, placed from VoxLead's OWN Twilio account (server config),
- * never from a customer's account. Flow: request → SMS OTP (Twilio Verify; shown on
+ * never from a customer's account. Flow: request → SMS OTP (MSG91 or Twilio Verify; shown on
  * screen in simulated mode) → verified → one scripted AI call in the chosen Indian
  * language. Abuse limits: per number, per IP, per hour, and Indian calling hours.
  */
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { DEMO_LANGUAGE_INFO, DEMO_SCRIPTS, type DemoLanguage } from '@voxlead/shared-types';
-import type { DemoCallConfig } from '../config.js';
+import type { ApiConfig, DemoCallConfig } from '../config.js';
 import { xmlEscape } from '../voice/twilio.js';
+import { msg91CheckOtp, msg91SendOtp } from './msg91.js';
 
 export const DEMO_CONSENT_TEXT =
   'I agree to receive one automated AI demo call from AI Call Sathi on this number, and to be contacted by the AI Call Sathi team about my enquiry.';
@@ -47,7 +48,7 @@ const VERIFY_LOCALE: Partial<Record<DemoLanguage, string>> = { 'hi-IN': 'hi', hi
 
 async function verifyPost(fetchImpl: typeof fetch, c: Creds, path: string, body: Record<string, string>) {
   try {
-    const res = await fetchImpl(`https://verify.twilio.com/v2/Services/${encodeURIComponent(c.verifyServiceSid)}/${path}`, {
+    const res = await fetchImpl(`https://verify.twilio.com/v2/Services/${encodeURIComponent(c.verifyServiceSid!)}/${path}`, {
       method: 'POST',
       headers: { Authorization: auth(c), 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(body).toString(),
@@ -61,15 +62,31 @@ async function verifyPost(fetchImpl: typeof fetch, c: Creds, path: string, body:
 }
 
 export async function sendOtp(fetchImpl: typeof fetch, c: Creds, to: string, lang: DemoLanguage): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (!c.verifyServiceSid) return { ok: false, message: 'No SMS code sender: set up MSG91 or a Twilio Verify service in Platform settings.' };
   const r = await verifyPost(fetchImpl, c, 'Verifications', { To: to, Channel: 'sms', Locale: VERIFY_LOCALE[lang] ?? 'en' });
   return r.ok ? { ok: true } : { ok: false, message: String(r.json.message ?? `Twilio Verify returned HTTP ${r.status}`).slice(0, 300) };
 }
 
 export async function checkOtp(fetchImpl: typeof fetch, c: Creds, to: string, code: string): Promise<'approved' | 'wrong' | 'error'> {
+  if (!c.verifyServiceSid) return 'error';
   const r = await verifyPost(fetchImpl, c, 'VerificationCheck', { To: to, Code: code });
   if (r.ok) return r.json.status === 'approved' ? 'approved' : 'wrong';
   // 404: no pending verification (expired or already used).
   return r.status === 404 ? 'wrong' : 'error';
+}
+
+// ------------------------------------------------------------------ code sender (MSG91 first, else Twilio Verify)
+type OtpConfig = Pick<ApiConfig, 'demoCall' | 'otpSms'>;
+
+/** Sends the one-time code with MSG91 when it is on in Platform settings, else Twilio Verify. */
+export function sendDemoOtp(fetchImpl: typeof fetch, config: OtpConfig, to: string, lang: DemoLanguage) {
+  if (config.otpSms) return msg91SendOtp(fetchImpl, config.otpSms, to, DEMO_LIMITS.otpMinutes);
+  return sendOtp(fetchImpl, config.demoCall.twilio!, to, lang);
+}
+
+export function checkDemoOtp(fetchImpl: typeof fetch, config: OtpConfig, to: string, code: string) {
+  if (config.otpSms) return msg91CheckOtp(fetchImpl, config.otpSms, to, code);
+  return checkOtp(fetchImpl, config.demoCall.twilio!, to, code);
 }
 
 // ------------------------------------------------------------------ TwiML (Indian voices)

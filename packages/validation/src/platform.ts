@@ -88,6 +88,25 @@ export const demoVoiceTestSchema = z.object({
   apiKey: z.preprocess(emptyToUndef, z.string().trim().min(8).max(200).optional()),
 });
 
+/** MSG91 OTP SMS (AI Call Sathi's own account). Omit authKey to keep the stored one. */
+export const otpSmsSettingSchema = z.object({
+  enabled: z.boolean(),
+  authKey: z.preprocess(emptyToUndef, z.string().trim().regex(/^[A-Za-z0-9]{16,64}$/, 'The MSG91 auth key is 16–64 letters and digits').optional()),
+  templateId: z.preprocess(emptyToUndef, z.string().trim().regex(/^[A-Za-z0-9]{8,40}$/, 'Copy the template ID from MSG91 → OTP → Templates').optional()),
+});
+
+/** Sends one real test code to a staff mobile with the saved MSG91 settings. */
+export const otpTestSchema = z.object({
+  phone: z.string().transform((v, ctx) => {
+    const p = normalizeIndianMobile(v);
+    if (!p) {
+      ctx.addIssue({ code: 'custom', message: 'Enter a valid Indian mobile number' });
+      return z.NEVER;
+    }
+    return p;
+  }),
+});
+
 export const demoCallSettingSchema = z.object({
   mode: z.enum(['simulated', 'live']),
   accountSid: z.preprocess(emptyToUndef, z.string().trim().regex(/^AC[0-9a-fA-F]{32}$/, 'Account SID starts with AC and has 34 characters').optional()),

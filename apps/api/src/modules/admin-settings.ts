@@ -1,17 +1,19 @@
 /**
  * Superadmin → Platform settings: integration environment, public API URL and the
- * landing demo-call line (VoxLead's own Twilio). Changes apply immediately, are
+ * landing demo-call line (VoxLead's own Twilio), its voice (Sarvam) and the SMS code
+ * sender (MSG91 or Twilio Verify). Changes apply immediately, are
  * audit-logged, and secrets are write-only (stored encrypted, never returned).
  */
 import { withServiceContext, type Queryable } from '@voxlead/database';
-import type { DemoCallTestResultDTO, DemoVoiceTestResultDTO, PlatformSettingsDTO } from '@voxlead/shared-types';
-import { demoCallSettingSchema, demoTestersSettingSchema, demoVoiceSettingSchema, demoVoiceTestSchema, integrationModeSettingSchema, publicUrlSettingSchema } from '@voxlead/validation';
+import type { DemoCallTestResultDTO, DemoVoiceTestResultDTO, OtpTestResultDTO, PlatformSettingsDTO } from '@voxlead/shared-types';
+import { demoCallSettingSchema, demoTestersSettingSchema, demoVoiceSettingSchema, demoVoiceTestSchema, integrationModeSettingSchema, otpSmsSettingSchema, otpTestSchema, publicUrlSettingSchema } from '@voxlead/validation';
 import { isProduction } from '../config.js';
+import { msg91SendOtp } from '../demo-call/msg91.js';
 import { sarvamSpeak } from '../demo-call/sarvam.js';
-import { demoLines } from '../demo-call/service.js';
+import { DEMO_LIMITS, demoLines } from '../demo-call/service.js';
 import { HttpError, messageFor } from '../http/errors.js';
 import { defineRoute, type HandlerContext } from '../http/route.js';
-import { applySettings, currentDemoCreds, currentVoiceKey, encryptToken, encryptVoiceKey, readRows, settingsView } from '../platform/settings.js';
+import { applySettings, currentDemoCreds, currentOtpCreds, currentVoiceKey, encryptOtpKey, encryptToken, encryptVoiceKey, readRows, settingsView } from '../platform/settings.js';
 
 type Ctx = HandlerContext<any, any>;
 const fail = (status: number, code: string, details?: unknown) => new HttpError(status, code, messageFor(code), details);
@@ -106,7 +108,7 @@ export const adminSettingsRoutes = [
       const stored = rows.find((r) => r.key === 'demo_call');
       const hasToken = !!b.authToken || !!stored?.secret;
       if (b.mode === 'live') {
-        const missing = [!b.accountSid && 'accountSid', !hasToken && 'authToken', !b.fromNumber && 'fromNumber', !b.verifyServiceSid && 'verifyServiceSid', !cfg.voice.publicApiUrl && 'publicApiUrl'].filter(Boolean);
+        const missing = [!b.accountSid && 'accountSid', !hasToken && 'authToken', !b.fromNumber && 'fromNumber', !b.verifyServiceSid && !cfg.otpSms && 'verifyServiceSid', !cfg.voice.publicApiUrl && 'publicApiUrl'].filter(Boolean);
         if (missing.length) throw fail(422, 'DEMO_SETTINGS_INCOMPLETE', { missing });
       }
       const value = { mode: b.mode, accountSid: b.accountSid, fromNumber: b.fromNumber, verifyServiceSid: b.verifyServiceSid };
@@ -172,6 +174,48 @@ export const adminSettingsRoutes = [
       const text = demoLines(ctx.body.language, '', 0)[0]!;
       const r = await sarvamSpeak(ctx.deps.providerFetch ?? fetch, key, text, ctx.body.language, ctx.body.speaker);
       const data: DemoVoiceTestResultDTO = 'audio' in r ? { ok: true, audio: r.audio.toString('base64') } : { ok: false, error: r.error };
+      return { data };
+    },
+  }),
+  defineRoute({
+    method: 'put',
+    path: `${B}/otp`,
+    summary: 'One-time SMS codes: MSG91 (AI Call Sathi’s own account; auth key write-only). Off = Twilio Verify.',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    body: otpSmsSettingSchema,
+    responses: { 200: 'PlatformSettingsDTO', 422: 'Incomplete / no encryption key / live demo would lose its code sender' },
+    handler: async (ctx) => {
+      const b = ctx.body;
+      const cfg = ctx.deps.config;
+      if (b.authKey && !cfg.credentialsKeyring) throw fail(422, 'ENCRYPTION_KEY_MISSING');
+      const stored = currentOtpCreds(cfg, await svc(ctx, readRows));
+      if (b.enabled) {
+        const missing = [!b.authKey && !stored.authKey && 'authKey', !b.templateId && !stored.templateId && 'templateId'].filter(Boolean);
+        if (missing.length) throw fail(422, 'DEMO_SETTINGS_INCOMPLETE', { missing });
+      } else if (cfg.demoCall.mode === 'live' && !cfg.demoCall.twilio?.verifyServiceSid) {
+        // Turning MSG91 off would leave live demo calls without any way to send codes.
+        throw fail(422, 'DEMO_SETTINGS_INCOMPLETE', { missing: ['verifyServiceSid'] });
+      }
+      const secret = b.authKey ? encryptOtpKey(cfg, b.authKey) : undefined;
+      return { data: await save(ctx, 'otp_sms', { enabled: b.enabled, templateId: b.templateId ?? stored.templateId }, { provider: 'msg91', enabled: b.enabled, keyChanged: !!b.authKey }, secret) };
+    },
+  }),
+  defineRoute({
+    method: 'post',
+    path: `${B}/otp/test`,
+    summary: 'Send one real MSG91 test code to a staff mobile (uses a little MSG91 credit)',
+    tag: TAG,
+    superadmin: true,
+    sensitive: true,
+    body: otpTestSchema,
+    responses: { 200: 'OtpTestResultDTO' },
+    handler: async (ctx) => {
+      const c = currentOtpCreds(ctx.deps.config, await svc(ctx, readRows));
+      if (!c.authKey || !c.templateId) throw fail(422, 'DEMO_SETTINGS_INCOMPLETE', { missing: [!c.authKey && 'authKey', !c.templateId && 'templateId'].filter(Boolean) });
+      const r = await msg91SendOtp(ctx.deps.providerFetch ?? fetch, { authKey: c.authKey, templateId: c.templateId }, ctx.body.phone, DEMO_LIMITS.otpMinutes);
+      const data: OtpTestResultDTO = r.ok ? { ok: true } : { ok: false, error: r.message };
       return { data };
     },
   }),
