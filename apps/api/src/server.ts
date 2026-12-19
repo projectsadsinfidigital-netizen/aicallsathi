@@ -7,6 +7,8 @@ import { createSupabaseTokenVerifier } from './auth/token-verifier.js';
 import { loadConfig } from './config.js';
 import { configChecks } from './monitoring/readiness.js';
 import { loadPlatformSettings } from './platform/settings.js';
+import type { VoiceService } from './voice/service.js';
+import { attachMediaStreams } from './voice/stream/server.js';
 
 const config = loadConfig();
 const logger = pino({
@@ -53,6 +55,9 @@ settingsTimer.unref();
 const server = app.listen(config.port, config.host, () => {
   logger.info(`AI Call Sathi API listening on http://localhost:${config.port}/api/v1 (docs: /api/docs)`);
 });
+
+// Real-time AI voice: Exotel Voicebot media streams (WebSocket) on the same server.
+attachMediaStreams(server, { config, db, verifyToken, logger, voice: app.locals.voice as VoiceService });
 
 // Campaign dialing + workflow runs (+ daily data retention). Disable with SCHEDULER_ENABLED=false.
 const scheduler = app.locals.scheduler as Scheduler;

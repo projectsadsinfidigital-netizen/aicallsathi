@@ -88,6 +88,13 @@ export class VoiceService {
       if (!num) throw fail(422, 'INVALID_FROM_NUMBER');
       if (acc.provider !== 'mock' && !this.d.config.voice.publicApiUrl) throw fail(503, 'PUBLIC_API_URL_REQUIRED');
       if (acc.provider === 'exotel' && !acc.config?.appId) throw fail(422, 'EXOTEL_FLOW_REQUIRED');
+      // Exotel carries the audio; the AI voice (speech-to-text + text-to-speech) is the customer's own Sarvam account.
+      if (
+        acc.provider === 'exotel' &&
+        !(await tx.query(`select 1 from public.provider_accounts where organization_id = $1 and provider = 'sarvam' and status = 'connected' and environment = any ($2::text[])`, [actor.orgId, allowedEnvironments(this.d.config)])).rows[0]
+      ) {
+        throw fail(422, 'SARVAM_REQUIRED_FOR_AI_VOICE');
+      }
       // Serialize per organization, then enforce the concurrency cap.
       await tx.query(`select 1 from public.organizations where id = $1 for update`, [actor.orgId]);
       // Calls with no final provider status after 2 hours are closed as failed (never as completed).

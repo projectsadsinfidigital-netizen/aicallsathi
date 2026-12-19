@@ -125,6 +125,7 @@ export function createApp(inputDeps: AppDeps): Express {
   const app = express();
   app.locals.scheduler = new Scheduler(deps);
   app.locals.metrics = deps.metrics;
+  app.locals.voice = deps.voice;
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxyHops);

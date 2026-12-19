@@ -212,6 +212,47 @@ function WebhookSetup({ account }: { account: ProviderAccountDTO }) {
   );
 }
 
+/** Exotel: where the customer's call flow sends audio so the AI can talk in real time. */
+function VoiceStreamSetup({ orgId, account }: { orgId: string; account: ProviderAccountDTO }) {
+  const stream = useQuery({
+    queryKey: ['org', orgId, 'integrations', account.id, 'voice-stream'],
+    queryFn: ({ signal }) => api.get<{ url: string | null }>(`${base(orgId)}/${account.id}/voice-stream`, signal),
+  });
+  const [appId, setAppId] = React.useState(account.config.appId ?? '');
+  const invalidate = useInvalidate(orgId);
+  const save = useMutation({
+    mutationFn: () => api.patch(`${base(orgId)}/${account.id}`, { config: { appId } }),
+    onSuccess: () => {
+      toast.success('Call flow App ID saved.');
+      invalidate();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <div className="space-y-1">
+      <h4 className="font-medium">AI voice (real time)</h4>
+      <p className="text-xs text-muted-foreground">
+        In Exotel → App Bazaar, open your call flow, add a <strong>Voicebot</strong> step with the URL below, then a Hangup step. Put the flow&apos;s App ID in this
+        account&apos;s settings. The AI hears and speaks through your connected Sarvam account.
+      </p>
+      {stream.data?.url ? (
+        <code className="block break-all rounded bg-muted px-2 py-1 text-xs">{stream.data.url}</code>
+      ) : (
+        stream.isSuccess && <Alert variant="warning" title="Set the public API URL (Superadmin → Platform settings) to get the stream URL." />
+      )}
+      {!account.config.appId && <p className="text-xs text-warning">No call flow (App) ID yet — AI calls from this account will be refused until you add it.</p>}
+      <div className="flex items-end gap-2">
+        <FormField id={`exotel-app-${account.id}`} label="Call flow (App) ID">
+          <Input value={appId} inputMode="numeric" placeholder="e.g. 123456" onChange={(e) => setAppId(e.target.value.trim())} />
+        </FormField>
+        <Button size="sm" variant="outline" loading={save.isPending} disabled={!appId || appId === (account.config.appId ?? '')} onClick={() => save.mutate()}>
+          Save App ID
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function LeadSubmissions({ orgId, accountId }: { orgId: string; accountId: string }) {
   const subs = useQuery({
     queryKey: ['org', orgId, 'integrations', accountId, 'lead-submissions'],
@@ -346,6 +387,7 @@ function AccountPanel({ orgId, account, provider, canManage }: { orgId: string; 
               </div>
             )}
             {!disconnected && <WebhookSetup account={account} />}
+            {!disconnected && canManage && account.provider === 'exotel' && <VoiceStreamSetup orgId={orgId} account={account} />}
             {account.category === 'lead_source' && <LeadSubmissions orgId={orgId} accountId={account.id} />}
             {account.category !== 'lead_source' && account.provider !== 'whatsapp_cloud' && account.provider !== 'sendgrid' && account.provider !== 'sarvam' && (
             <div>

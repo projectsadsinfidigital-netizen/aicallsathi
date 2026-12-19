@@ -122,6 +122,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   INTEGRATION_NOT_CONNECTED: 'Connect and test this provider account first.',
   PROVIDER_CALLING_NOT_AVAILABLE: 'Calling through this provider is not available yet. Use Exotel, Twilio or the AI Call Sathi Simulator.',
   LANGUAGE_NOT_SUPPORTED_BY_PROVIDER: "This agent's language isn't supported for calls on this provider yet (Twilio: English — India, US, UK; Exotel: English (India) and Indian languages).",
+  SARVAM_REQUIRED_FOR_AI_VOICE: 'Connect your Sarvam account in Integrations: it gives the AI its voice and hearing on Exotel calls.',
   EXOTEL_FLOW_REQUIRED: 'Add your Exotel call flow (App) ID to this Exotel account in Integrations before calling.',
   INVALID_FROM_NUMBER: 'Choose a voice-enabled number from this provider account.',
   TOO_MANY_ACTIVE_CALLS: 'Too many calls are in progress. Wait for one to finish.',

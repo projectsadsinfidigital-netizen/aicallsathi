@@ -21,6 +21,24 @@ export function exotelCallbackToken(apiToken: string, callId: string): string {
   return createHmac('sha256', apiToken).update(`exotel-call:${callId}`).digest('hex').slice(0, 40);
 }
 
+/** Token in the Voicebot stream URL the customer pastes into their Exotel flow (one per account). */
+export function exotelStreamToken(apiToken: string, accountId: string): string {
+  return createHmac('sha256', apiToken).update(`exotel-stream:${accountId}`).digest('hex').slice(0, 40);
+}
+
+export const EXOTEL_STREAM_PATH = '/api/v1/media/exotel';
+
+/** wss://…/api/v1/media/exotel/<accountId>/<token> for the Voicebot applet. */
+export const exotelStreamUrl = (publicApiUrl: string, accountId: string, apiToken: string) =>
+  `${publicApiUrl.replace(/^http/, 'ws')}${EXOTEL_STREAM_PATH}/${accountId}/${exotelStreamToken(apiToken, accountId)}`;
+
+export function sameToken(expected: string, given: string | undefined): boolean {
+  if (!given) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(given);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export function validExotelToken(apiToken: string, callId: string, given: string | undefined): boolean {
   if (!given) return false;
   const a = Buffer.from(exotelCallbackToken(apiToken, callId));

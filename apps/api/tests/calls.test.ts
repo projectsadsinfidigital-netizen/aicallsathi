@@ -49,6 +49,7 @@ async function newLead(token: string, phone: string | null, extra: Record<string
 beforeAll(async () => {
   const providerFetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
+    if (url.hostname === 'api.sarvam.ai') return json(400, { error: { message: 'empty request' } });
     if (url.hostname === 'api.in.exotel.com') {
       if (init?.method === 'POST') {
         exotelRequests.push({ url: url.pathname, body: String(init.body), auth: String((init.headers as Record<string, string>).Authorization) });
@@ -85,6 +86,8 @@ beforeAll(async () => {
   const e = (await api(app, ownerT).post(`/organizations/${orgId}/integrations`, { provider: 'exotel', environment: 'sandbox', config: { accountSid: 'acme1', region: 'api.in.exotel.com', appId: '424242' }, credentials: { apiKey: 'exo-key', apiToken: 'exo-token' } })).body.data.account;
   const eNum = await api(app, ownerT).post(`/organizations/${orgId}/integrations/${e.id}/numbers`, { e164: '+918045678900', friendlyName: 'ExoPhone' });
   exotelAccount = { id: e.id, numberId: eNum.body.data.phoneNumbers[0].id };
+  // Exotel AI calls use the customer's own Sarvam account for the voice.
+  await api(app, ownerT).post(`/organizations/${orgId}/integrations`, { provider: 'sarvam', environment: 'sandbox', credentials: { apiKey: 'sarvam-key' } });
 });
 afterAll(() => db.close());
 

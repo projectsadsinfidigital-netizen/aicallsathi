@@ -13,6 +13,8 @@ import { decryptCredentials, encryptCredentials, maskSecret } from '../integrati
 import { catalogEntry, getProvider, PROVIDERS, type ProviderAdapter } from '../integrations/providers.js';
 import { HttpError, messageFor } from '../http/errors.js';
 import { defineRoute, type HandlerContext } from '../http/route.js';
+import { readCredentials } from '../integrations/credentials.js';
+import { exotelStreamUrl } from '../voice/exotel.js';
 
 const B = '/organizations/:orgId/integrations';
 type Row = Record<string, any>;
@@ -222,6 +224,25 @@ export const integrationRoutes = [
     permission: 'integrations.read',
     responses: { 200: 'ProviderAccountDetailDTO' },
     handler: async ({ asUser, org, params }) => ({ data: await asUser((tx) => loadDetail(tx, org.id, params.accountId!)) }),
+  }),
+  defineRoute({
+    method: 'get',
+    path: `${B}/:accountId/voice-stream`,
+    summary: 'Exotel: the Voicebot stream URL to paste into your call flow (AI voice in real time)',
+    tag: 'Integrations',
+    ...MANAGE,
+    responses: { 200: '{ url }', 404: 'Not an Exotel account' },
+    handler: async (ctx) => {
+      const url = await service(ctx, async (tx) => {
+        const acc = (await tx.query<Row>(`select id from public.provider_accounts where id = $1 and organization_id = $2 and provider = 'exotel'`, [ctx.params.accountId, ctx.org.id])).rows[0];
+        if (!acc) throw fail(404, 'INTEGRATION_NOT_FOUND');
+        const base = ctx.deps.config.voice.publicApiUrl;
+        if (!base) return null;
+        const creds = await readCredentials(tx, ctx.deps.config.credentialsKeyring, ctx.org.id, acc.id).catch(() => ({}) as Record<string, string>);
+        return creds.apiToken ? exotelStreamUrl(base, acc.id, creds.apiToken) : null;
+      });
+      return { data: { url } };
+    },
   }),
   defineRoute({
     method: 'post',
